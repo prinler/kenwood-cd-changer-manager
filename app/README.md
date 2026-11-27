@@ -1,4 +1,4 @@
-# KenwoodCdNamer — Windows
+# KenwoodCdManager — Windows
 
 A single-file Windows program for naming the discs in a Kenwood 200-disc changer.
 No installer, no .NET runtime to download, no services, no network except
@@ -13,7 +13,7 @@ installing:
 build.cmd
 ```
 
-That produces `KenwoodCdNamer.exe` next to it. The source targets C# 5 on purpose,
+That produces `KenwoodCdManager.exe` next to it. The source targets C# 5 on purpose,
 so the in-box compiler on a stock Windows install can handle it — which is why the
 code avoids string interpolation and the `?.` operator.
 

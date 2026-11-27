@@ -1,9 +1,9 @@
-// Kenwood CD Namer - standalone Windows app for the Kenwood CD-425M / CD-4700M / CD-4260M / DPF-J6030
+// Kenwood CD Changer Manager - standalone Windows app for the Kenwood CD-425M / CD-4700M / CD-4260M / DPF-J6030
 // 200-disc changers' PC-Link (RS-232C) feature. Reads the loaded discs, identifies them on
 // MusicBrainz, and writes disc/track titles back so they scroll on the changer's display.
 //
 // Builds with the C# compiler built into Windows (.NET Framework 4.x) - no SDK, no install.
-//   build.cmd   ->   KenwoodCdNamer.exe   (double-click to run)
+//   build.cmd   ->   KenwoodCdManager.exe   (double-click to run)
 //
 // Protocol credit: the JuKen project (sourceforge.net/projects/juken), GPLv2. This program is
 // an independent clean-room reimplementation in C#. No telemetry, no network except MusicBrainz.
@@ -22,7 +22,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-namespace KenwoodCdNamer
+namespace KenwoodCdManager
 {
     // ---------------------------------------------------------------- data types
     public class Toc
@@ -418,7 +418,7 @@ namespace KenwoodCdNamer
     // ---------------------------------------------------------------- MusicBrainz
     public static class MusicBrainz
     {
-        public static string UserAgent = "KenwoodCdNamer/1.0 ( https://github.com/ )";
+        public static string UserAgent = "KenwoodCdManager/1.0 ( https://github.com/ )";
 
         public static MbMatch Lookup(Toc toc)
         {
@@ -541,7 +541,7 @@ namespace KenwoodCdNamer
 
         public MainForm()
         {
-            Text = "Kenwood CD Namer";
+            Text = "Kenwood CD Changer Manager";
             Width = 1000; Height = 720; StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9f);
             for (int i = 1; i <= 200; i++) _slots[i] = new SlotRecord() { Slot = i };

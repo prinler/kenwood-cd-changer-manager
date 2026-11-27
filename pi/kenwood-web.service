@@ -1,5 +1,5 @@
 [Unit]
-Description=Kenwood CD Namer web UI
+Description=Kenwood CD Changer Manager web UI
 # Deliberately NOT network-online.target: on a box that has never seen a WiFi
 # network, "online" never arrives, and the app is what serves the setup page.
 After=network.target NetworkManager.service

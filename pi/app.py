@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kenwood CD Namer - Pi web edition.
+Kenwood CD Changer Manager - Pi web edition.
 
 A small Flask app that drives a Kenwood 200-disc changer over PC-Link and serves
 a 1990s-Kenwood-styled web UI at http://kenwood.local/ to catalog and name discs.
@@ -15,7 +15,7 @@ import sqlite3
 import threading
 import time
 
-from flask import Flask, g, jsonify, render_template, request
+from flask import Flask, g, jsonify, render_template, request, Response
 
 import kenwood
 import musicbrainz
@@ -461,6 +461,124 @@ def api_goto(slot):
     ok = link.change_disc(slot, 1, 1)
     return jsonify({"ok": bool(ok), "message": "" if ok else
                     "The changer did not answer - it may be locked up. Power-cycle the changer."})
+
+
+@app.route("/api/disc/<int:slot>")
+def api_disc(slot):
+    """One disc's track list. Names come from MusicBrainz where the disc has been
+    identified; otherwise we still know how many tracks there are, which is enough
+    to play any of them."""
+    r = db().execute(
+        "SELECT slot,tracks,present,artist,album,title,track_names,mbid,status "
+        "FROM discs WHERE slot=?", (slot,)).fetchone()
+    if not r:
+        return jsonify({"ok": False, "message": "No such slot"})
+    d = dict(r)
+    names = []
+    if d.get("track_names"):
+        try:
+            names = json.loads(d["track_names"]) or []
+        except Exception:
+            names = []
+    n = d.get("tracks") or 0
+    # 99 is what the changer reports for "there is a disc here but I have not
+    # looked at it yet", so it is a placeholder, not a track count.
+    if n == 99:
+        n = 0
+    count = max(n, len(names))
+    d["track_list"] = [{"n": i + 1, "name": names[i] if i < len(names) else ""}
+                       for i in range(count)]
+    d.pop("track_names", None)
+    d["ok"] = True
+    return jsonify(d)
+
+
+@app.route("/api/play/<int:slot>/<int:track>", methods=["POST"])
+def api_play_track(slot, track):
+    """Load a disc and start it at a chosen track, which is one changer command."""
+    if not link:
+        return jsonify({"ok": False, "message": "Not connected to the changer"})
+    if not (1 <= slot <= 200) or not (1 <= track <= 99):
+        return jsonify({"ok": False, "message": "Slot or track out of range"})
+    ok = link.change_disc(slot, track, 1)
+    return jsonify({"ok": bool(ok), "message": "" if ok else
+                    "The changer acknowledged nothing. Check it is switched on "
+                    "rather than in standby - its serial side answers either way."})
+
+
+# ---- installable web app -------------------------------------------------
+# Added to a phone's home screen the page opens full-screen with its own icon,
+# so the changer behaves like an appliance remote rather than a bookmark.
+
+MANIFEST = {
+    "name": "Kenwood CD Changer Manager",
+    "short_name": "CD Manager",
+    "description": "Name, browse and play the discs in a Kenwood 200-disc changer.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#15171a",
+    "theme_color": "#15171a",
+    "icons": [
+        {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+        {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"},
+    ],
+}
+
+# A changer faceplate: dark panel, amber KENWOOD bar, green LCD reading a slot.
+ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="96" fill="#15171a"/>
+<rect x="56" y="104" width="400" height="80" rx="16" fill="#2b2e33"/>
+<text x="256" y="160" text-anchor="middle" font-family="Helvetica,Arial,sans-serif"
+      font-size="46" font-weight="bold" letter-spacing="7" fill="#c9972b">KENWOOD</text>
+<rect x="56" y="212" width="400" height="196" rx="20" fill="#07140d" stroke="#04291a" stroke-width="8"/>
+<text x="92" y="318" font-family="Consolas,monospace" font-size="96" font-weight="bold"
+      fill="#39ff9e">014</text>
+<text x="300" y="318" font-family="Consolas,monospace" font-size="38" fill="#1f6b48">TRK 03</text>
+<rect x="92" y="344" width="328" height="10" rx="5" fill="#1f6b48"/>
+<rect x="92" y="344" width="150" height="10" rx="5" fill="#39ff9e"/>
+</svg>"""
+
+# Network-first: the changer's state must never be served stale from a cache.
+# The cache exists only so the shell still opens when the Pi is briefly away.
+SERVICE_WORKER = """
+const SHELL = 'kenwood-shell-v1';
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(['/', '/icon.svg'])).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks =>
+    Promise.all(ks.filter(k => k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
+  e.respondWith(
+    fetch(e.request).then(r => {
+      if (r && r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(e.request, copy)); }
+      return r;
+    }).catch(() => caches.match(e.request))
+  );
+});
+"""
+
+
+@app.route("/manifest.webmanifest")
+def api_manifest():
+    return Response(json.dumps(MANIFEST), mimetype="application/manifest+json")
+
+
+@app.route("/icon.svg")
+def api_icon():
+    return Response(ICON_SVG, mimetype="image/svg+xml",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.route("/sw.js")
+def api_sw():
+    return Response(SERVICE_WORKER, mimetype="application/javascript",
+                    headers={"Cache-Control": "no-cache"})
 
 
 @app.route("/api/cancel", methods=["POST"])

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kenwood NetNamer replacement — put disc names back on a 200-disc CD changer</title>
 <meta name="description" content="Kenwood's NetNamer PC-Link software is gone and the CDDB database it used shut down in 2020. Here is how to get disc titles back onto a CD-425M, CD-4700M, CD-4260M or DPF-J6030 changer today, with open-source software and a null-modem cable.">
-<link rel="canonical" href="https://prinler.github.io/kenwood-cd-namer/">
+<link rel="canonical" href="https://prinler.github.io/kenwood-cd-changer-manager/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Put disc names back on a Kenwood 200-disc CD changer">
 <meta property="og:description" content="NetNamer is gone and CDDB is dead. Here is what still works on a CD-425M, CD-4700M, CD-4260M or DPF-J6030 in 2026 — plus the first public documentation of the PC-Link serial protocol.">
-<meta property="og:url" content="https://prinler.github.io/kenwood-cd-namer/">
+<meta property="og:url" content="https://prinler.github.io/kenwood-cd-changer-manager/">
 <meta name="robots" content="index, follow">
 <style>
   :root{
@@ -245,7 +245,7 @@ useful — "it worked" and "it would not talk to me" are both worth knowing, and
 model only turns green here once an owner has actually confirmed it. Nothing is
 marked verified on reasoning alone.</p>
 <p>Open an issue on
-<a href="https://github.com/prinler/kenwood-cd-namer/issues">the repository</a> with
+<a href="https://github.com/prinler/kenwood-cd-changer-manager/issues">the repository</a> with
 your model number and what happened. If it did not work, the PowerShell tool prints
 the raw bytes, and that log tells us almost everything.</p>
 </div>
@@ -378,7 +378,7 @@ it:</p>
   time, for when something is wrong and you want to see the actual bytes.</li>
 </ul>
 
-<p><a class="cta" href="https://github.com/prinler/kenwood-cd-namer">Kenwood CD Namer on GitHub</a></p>
+<p><a class="cta" href="https://github.com/prinler/kenwood-cd-changer-manager">Kenwood CD Changer Manager on GitHub</a></p>
 
 <h2 id="identify">How discs get identified now that CDDB is gone</h2>
 
@@ -455,8 +455,8 @@ specification of it: framing, the checksum, how the two sides take turns on the 
 every command and event, the enumerations, and the exact sequence NetNamer used to
 write names. Every byte layout was checked against hardware.</p>
 
-<p><a class="cta" href="https://github.com/prinler/kenwood-cd-namer/blob/main/docs/PROTOCOL.md">Read the protocol documentation</a>
-<a class="cta alt" href="https://github.com/prinler/kenwood-cd-namer">Browse the code</a></p>
+<p><a class="cta" href="https://github.com/prinler/kenwood-cd-changer-manager/blob/main/docs/PROTOCOL.md">Read the protocol documentation</a>
+<a class="cta alt" href="https://github.com/prinler/kenwood-cd-changer-manager">Browse the code</a></p>
 
 <p>If you have one of these changers — especially a CD-4700M or CD-4260M, which
 nobody has confirmed yet — a report either way is genuinely useful. Open an issue on
@@ -473,11 +473,11 @@ seems to want them.</p>
 </main>
 
 <footer>
-  <p>Kenwood CD Namer — GPLv2. Not affiliated with, endorsed by, or connected to
+  <p>Kenwood CD Changer Manager — GPLv2. Not affiliated with, endorsed by, or connected to
   JVCKenwood. "Kenwood", "NetNamer" and "PC-Link" are used only to identify the
   hardware this software talks to. Sony, Control A1 and S-Link are referred to for the
   same reason.</p>
-  <p><a href="https://github.com/prinler/kenwood-cd-namer">Source on GitHub</a></p>
+  <p><a href="https://github.com/prinler/kenwood-cd-changer-manager">Source on GitHub</a></p>
 </footer>
 </div>
 

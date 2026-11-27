@@ -1,4 +1,4 @@
-# Kenwood CD Namer
+# Kenwood CD Changer Manager
 
 Put disc names back on the front panel of a Kenwood 200-disc changer.
 
@@ -13,7 +13,7 @@ So this is that feature, rebuilt — and taught to look discs up on its own.
 ```
           ┌───────────────┐        null-modem        ┌──────────────────┐
           │  Pi / Windows │◄───── DB9 serial ───────►│  Kenwood CD-425M │
-          │  CD Namer     │       9600 8N2           │  200-disc changer│
+          │  Changer Mgr  │       9600 8N2           │  200-disc changer│
           └───────┬───────┘                          └──────────────────┘
                   │ TOC lookup
                   ▼
@@ -25,7 +25,7 @@ its table of contents, identifies the album, and writes the artist and title bac
 into the changer's memory. No typing 200 album names by hand.
 
 **New here, or wondering why the old Kenwood software no longer works?**
-Start with the explainer: **[What happened to NetNamer, and what to do instead](https://prinler.github.io/kenwood-cd-namer/)**
+Start with the explainer: **[What happened to NetNamer, and what to do instead](https://prinler.github.io/kenwood-cd-changer-manager/)**
 
 ## Two ways to run it
 
@@ -42,7 +42,7 @@ See [`pi/README.md`](pi/README.md).
 
 ### A Windows program — [`app/`](app)
 
-`KenwoodCdNamer.exe` — one 36 KB file, no installer, no runtime to download, no
+`KenwoodCdManager.exe` — one 36 KB file, no installer, no runtime to download, no
 network except MusicBrainz. Close to what NetNamer would be if it had been written
 this decade. Build it with [`app/build.cmd`](app/build.cmd) using the C# compiler
 already in Windows; nothing else is needed.

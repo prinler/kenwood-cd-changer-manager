@@ -1,4 +1,4 @@
-# Kenwood CD Namer — Raspberry Pi edition
+# Kenwood CD Changer Manager — Raspberry Pi edition
 
 A small box that plugs into the back of a Kenwood 200-disc changer and gives it
 the one thing it always wanted: **disc names on the front panel**. It reads what
@@ -59,7 +59,7 @@ title, so longer names are cut.
 On a Pi already running Raspberry Pi OS (Bookworm or newer, which uses NetworkManager):
 
 ```bash
-git clone <this repo> && cd kenwood-cd-namer/pi
+git clone <this repo> && cd kenwood-cd-changer-manager/pi
 sudo ./install.sh
 ```
 

@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KENWOOD &middot; CD Namer</title>
+<title>KENWOOD &middot; CD Changer Manager</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#15171a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kenwood">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+
 <style>
   :root{
     --face1:#d8dadd; --face2:#a9acb1; --face3:#8c9096; --edge:#5b5e63;
@@ -97,6 +106,21 @@
     border-radius:5px;padding:7px 9px;font-size:12px}
   .wifi select{min-width:220px}
   .note{font-size:11px;color:#b9ad92;margin-top:8px;line-height:1.5}
+
+  /* track panel under a disc row */
+  tr.trkrow>td{padding:0;border-bottom:1px solid #191b1f;background:#0d0f12}
+  .tracks{padding:8px 10px 10px 34px}
+  .tracks .thd{font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--accent);margin:0 0 6px}
+  .tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px}
+  .t{display:flex;gap:8px;align-items:baseline;padding:4px 7px;border-radius:4px;
+    cursor:pointer;font-size:12.5px;color:#c3c8ce}
+  .t:hover{background:#1b2026;color:#fff}
+  .t .n{color:#6d757e;min-width:20px;text-align:right;font-variant-numeric:tabular-nums}
+  .t.now{background:#14361f;color:var(--lcd)}
+  .t.now .n{color:var(--lcd-dim)}
+  .tnote{font-size:11.5px;color:#6d757e;margin-top:7px}
+  td.slot .exp{color:#6d757e;font-size:10px;margin-left:4px}
 </style>
 </head>
 <body>
@@ -144,7 +168,7 @@
       <button class="btn" data-t="play">&#9654;&#10073;&#10073; PLAY</button>
       <button class="btn" data-t="stop">&#9632; STOP</button>
       <button class="btn" data-t="next">NEXT &#9658;&#9658;</button>
-      <span class="hint">tap a slot number to load that disc</span>
+      <span class="hint">tap a slot number to load that disc &nbsp;&bull;&nbsp; tap the track count to pick a track</span>
     </div>
 
     <div class="panel" style="border-top:1px solid var(--edge)">
@@ -193,7 +217,7 @@ function renderRows(){
     if(d.slot===cur) tr.className='playing';
     tr.innerHTML =
       `<td class="slot" title="load this disc">${d.slot}</td>`+
-      `<td class="trk">${d.tracks && d.tracks>0 && d.tracks!==99 ? d.tracks : (d.present? '?':'')}</td>`+
+      `<td class="trk tcell" title="show tracks">${d.tracks && d.tracks>0 && d.tracks!==99 ? d.tracks : (d.present? '?':'')}</td>`+
       `<td class="det">${esc(d.album? (d.artist?d.artist+' - ':'')+d.album : '')}</td>`+
       `<td></td>`+
       `<td class="stat">${esc(d.status||'')}</td>`;
@@ -202,13 +226,75 @@ function renderRows(){
     inp.className='title-in'; inp.maxLength=25; inp.value=d.title||'';
     inp.addEventListener('change',()=>post('/api/slot/'+d.slot,{title:inp.value}));
     tdTitle.appendChild(inp);
-    tr.querySelector('.slot').addEventListener('click',async ()=>{ const r=await post('/api/goto/'+d.slot); if(r&&r.ok===false) flash(r.message||'command failed'); });
+    tr.querySelector('.slot').addEventListener('click',async ()=>{ const r=await post('/api/goto/'+d.slot); if(r&&r.ok===false) flash(r.message||'command failed'); else watchForMovement('Load disc '+d.slot); });
+    tr.querySelector('.tcell').addEventListener('click',()=>toggleTracks(d.slot));
     tb.appendChild(tr);
+    if(d.slot===openSlot) tb.appendChild(trackRowFor(d.slot));
   }
 }
 function esc(s){ return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
-let liveSlot=null;
+let liveSlot=null, liveTrack=null, liveState=null;
+
+// ---- track lists ---------------------------------------------------------
+// One disc open at a time. Picking a track is a single changer command: load
+// this disc, start at this track - the same one the front panel uses.
+let openSlot=null, trackCache={};
+
+// A changer in standby answers the serial link and ignores the mechanism, so a
+// command can be "accepted" and still do nothing. Watch for real movement.
+function watchForMovement(what){
+  const before = liveSlot+'/'+liveTrack+'/'+liveState;
+  setTimeout(()=>{
+    if(before === (liveSlot+'/'+liveTrack+'/'+liveState)){
+      flash(what+': the changer accepted the command but nothing moved. '+
+            'That usually means it is in standby — its serial side stays awake '+
+            'and answers even when the deck is asleep. Check it is switched on.');
+    }
+  }, 9000);
+}
+
+
+function trackRowFor(slot){
+  const tr=document.createElement('tr'); tr.className='trkrow';
+  const td=document.createElement('td'); td.colSpan=5;
+  const d=trackCache[slot];
+  if(!d){ td.innerHTML='<div class="tracks"><div class="tnote">Reading track list…</div></div>'; }
+  else if(!d.track_list || !d.track_list.length){
+    td.innerHTML='<div class="tracks"><div class="tnote">No track list yet. '+
+      'Run <b>Identify</b> on this slot — the changer has to load the disc to read '+
+      'its table of contents.</div></div>';
+  } else {
+    const head=(d.artist||d.album)? esc((d.artist?d.artist+' — ':'')+(d.album||'')) : ('Disc '+slot);
+    let html='<div class="tracks"><div class="thd">'+head+'</div><div class="tlist">';
+    for(const t of d.track_list){
+      const now=(liveSlot===slot && liveTrack===t.n)?' now':'';
+      html+='<div class="t'+now+'" data-s="'+slot+'" data-n="'+t.n+'">'+
+            '<span class="n">'+t.n+'</span><span>'+esc(t.name||('Track '+t.n))+'</span></div>';
+    }
+    html+='</div></div>';
+    td.innerHTML=html;
+  }
+  tr.appendChild(td);
+  td.querySelectorAll('.t').forEach(el=>{
+    el.addEventListener('click',async ()=>{
+      const r=await post('/api/play/'+el.dataset.s+'/'+el.dataset.n);
+      if(r&&r.ok===false) flash(r.message||'command failed');
+      else watchForMovement('Play '+el.dataset.s+'/'+el.dataset.n);
+    });
+  });
+  return tr;
+}
+
+async function toggleTracks(slot){
+  if(openSlot===slot){ openSlot=null; renderRows(); return; }
+  openSlot=slot; renderRows();
+  if(!trackCache[slot]){
+    try{ trackCache[slot]=await api('/api/disc/'+slot); }catch(e){ trackCache[slot]={track_list:[]}; }
+    renderRows();
+  }
+}
+
 async function loadSlots(){ slots = await api('/api/slots'); renderRows(); }
 
 async function poll(){
@@ -224,13 +310,18 @@ async function poll(){
     $('#connBtn').textContent = s.connected ? 'Disconnect' : 'Connect';
     // LCD
     const L=s.live||{};
+    liveState = L.state||null;
     $('#lcdSlot').textContent = L.slot? String(L.slot).padStart(3,'0') : '--';
     $('#lcdTrack').textContent = L.track? ('TRK '+String(L.track).padStart(2,'0')) : '';
     $('#lcdMode').textContent = (L.state||'standby').toUpperCase();
-    if(L.slot!==liveSlot){ liveSlot=L.slot; renderRows();
-      const d=slots.find(x=>x.slot===liveSlot);
-      const t=d&&(d.title||d.album)?((d.artist?d.artist+' — ':'')+(d.album||d.title)):('DISC '+(liveSlot||'--'));
-      $('#lcdTitle').textContent = (t+'').toUpperCase();
+    if(L.slot!==liveSlot || L.track!==liveTrack){
+      const slotChanged = L.slot!==liveSlot;
+      liveSlot=L.slot; liveTrack=L.track; renderRows();
+      if(slotChanged){
+        const d=slots.find(x=>x.slot===liveSlot);
+        const t=d&&(d.title||d.album)?((d.artist?d.artist+' — ':'')+(d.album||d.title)):('DISC '+(liveSlot||'--'));
+        $('#lcdTitle').textContent = (t+'').toUpperCase();
+      }
     }
     // job
     const j=s.job||{}; jobRunning=j.running;
@@ -249,7 +340,7 @@ $('#connBtn').onclick = async ()=>{
   poll();
 };
 $('#modelSel').onchange = ()=>post('/api/connect',{model:$('#modelSel').value});
-document.querySelectorAll('[data-t]').forEach(b=> b.onclick=async ()=>{ const r=await post('/api/transport/'+b.dataset.t); if(r&&r.ok===false) flash(r.message||'command failed'); });
+document.querySelectorAll('[data-t]').forEach(b=> b.onclick=async ()=>{ const r=await post('/api/transport/'+b.dataset.t); if(r&&r.ok===false) flash(r.message||'command failed'); else watchForMovement(b.dataset.t.toUpperCase()); });
 $('#scanBtn').onclick = async ()=>{ await startJob(post('/api/scan',{from:+$('#from').value,to:+$('#to').value})); };
 $('#idBtn').onclick   = async ()=>{ await startJob(post('/api/identify',{from:+$('#from').value,to:+$('#to').value,mode:$('#titleMode').value})); };
 $('#writeBtn').onclick= async ()=>{
@@ -315,6 +406,13 @@ $('#wifiJoin').onclick = async ()=>{
   $('#setupMsg').textContent = r.message||'';
   $('#wifiPass').value='';
 };
+
+
+// Register the service worker so the page can be installed to a home screen.
+// API calls always go to the network; only the shell is ever cached.
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
 
 loadSlots(); poll(); setInterval(poll,1200);
 </script>

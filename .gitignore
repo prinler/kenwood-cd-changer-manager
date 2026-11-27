@@ -3,5 +3,5 @@ __pycache__/
 catalog.db
 *.log
 # build output - built from source with app/build.cmd
-app/KenwoodCdNamer.exe
+app/KenwoodCdManager.exe
 *.bak

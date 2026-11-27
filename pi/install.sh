@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install or upgrade the Kenwood CD Namer on a Raspberry Pi. Run with sudo.
+# Install or upgrade the Kenwood CD Changer Manager on a Raspberry Pi. Run with sudo.
 #
 # Turnkey: after this runs the box needs nothing else. It finds the changer on
 # any USB-serial adapter by itself, and if it has no WiFi to join it raises its
