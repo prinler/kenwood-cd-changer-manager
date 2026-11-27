@@ -87,6 +87,26 @@
     h1{font-size:23px}
     .lcd .disc{font-size:21px}
   }
+
+  /* compatibility matrix */
+  .matrix{width:100%;border-collapse:collapse;margin:0 0 10px;font-size:14.5px}
+  .matrix th{background:#1c1e22;color:#f1f3f5;text-align:left;padding:9px 11px;
+    font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;border:1px solid #1c1e22}
+  .matrix td{border:1px solid var(--rule);padding:9px 11px;vertical-align:middle}
+  .matrix tr.ok td{background:#f1faf3}
+  .matrix tr.maybe td{background:#fffdf4}
+  .matrix tr.never td{background:#fcf3f2}
+  .matrix td.m{white-space:nowrap;font-weight:700}
+  .st{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;
+    padding:3px 10px;white-space:nowrap}
+  .st.v{background:#1e7a3c;color:#fff}
+  .st.u{background:#f0e2b6;color:#6b4e07;border:1px solid #d9c27f}
+  .st.n{background:#a3271f;color:#fff}
+  .legend{font-size:13px;color:var(--dim);margin:0 0 26px}
+  .legend .st{margin-right:6px}
+  .report{background:#f1faf3;border:1px solid #cfe6d6;border-left:4px solid #1e7a3c;
+    padding:14px 16px;border-radius:0 6px 6px 0;margin:0 0 20px}
+  .report p:last-child{margin-bottom:0}
 </style>
 <script type="application/ld+json">
 {
@@ -163,36 +183,75 @@ almost certainly the cable.</p>
 
 <p>Kenwood shipped one instruction manual covering four units, and those four are
 the core of the list. The CD-4700M was sold in the USA, the CD-4260M and CD-425M in
-the USA and Canada, and the DPF-J6030 everywhere else — they are the same machine
-with different badges, and all four report themselves as <code>CD-425M</code> over the
+the USA and Canada, and the DPF-J6030 everywhere else. They are the same machine with
+different badges, and all of them report themselves as <code>CD-425M</code> over the
 serial link.</p>
 
-<table>
-  <tr><th>Model</th><th>Region</th><th>Status</th></tr>
-  <tr><td><strong>CD-425M</strong></td><td>USA / Canada</td><td class="yes">Confirmed on real hardware</td></tr>
-  <tr><td><strong>DPF-J6030</strong></td><td>Rest of world</td><td class="yes">Confirmed — same unit as the CD-425M</td></tr>
-  <tr><td><strong>CD-4700M</strong></td><td>USA</td><td>Same manual, same PC-Link. Untested — reports welcome</td></tr>
-  <tr><td><strong>CD-4260M</strong></td><td>USA / Canada</td><td>Same manual, same PC-Link. Untested — reports welcome</td></tr>
+<p class="legend">
+  <span class="st v">VERIFIED</span> someone has actually run it and reported back &nbsp;·&nbsp;
+  <span class="st u">UNVERIFIED</span> should work on the evidence, but nobody has confirmed it &nbsp;·&nbsp;
+  <span class="st n">NO</span> different system, will not work
+</p>
+
+<table class="matrix">
+  <tr>
+    <th>Model</th><th>Region</th><th>Status</th><th>What we know</th>
+  </tr>
+  <tr class="ok">
+    <td class="m">CD-425M</td><td>USA / Canada</td>
+    <td><span class="st v">VERIFIED</span></td>
+    <td>Read, identify and write all confirmed on real hardware.</td>
+  </tr>
+  <tr class="ok">
+    <td class="m">DPF-J6030</td><td>Rest of world</td>
+    <td><span class="st v">VERIFIED</span></td>
+    <td>The same unit as the CD-425M, sold outside North America. Confirmed working.</td>
+  </tr>
+  <tr class="maybe">
+    <td class="m">CD-4700M</td><td>USA</td>
+    <td><span class="st u">UNVERIFIED</span></td>
+    <td>Shares the instruction manual and the PC-Link port with the CD-425M. Expected to work. Nobody has reported back.</td>
+  </tr>
+  <tr class="maybe">
+    <td class="m">CD-4260M</td><td>USA / Canada</td>
+    <td><span class="st u">UNVERIFIED</span></td>
+    <td>Shares the instruction manual and the PC-Link port with the CD-425M. Expected to work. Nobody has reported back.</td>
+  </tr>
+  <tr class="maybe">
+    <td class="m">DV-5900M</td><td>USA</td>
+    <td><span class="st u">UNVERIFIED</span></td>
+    <td>DVD mega-changer. JuKen said it should be supported, but Kenwood shipped it a separate program (NetNamer DV) and no one has confirmed it since.</td>
+  </tr>
+  <tr class="maybe">
+    <td class="m">DV-5050M</td><td>USA</td>
+    <td><span class="st u">UNVERIFIED</span></td>
+    <td>DVD mega-changer, same note as the DV-5900M.</td>
+  </tr>
+  <tr class="maybe">
+    <td class="m">CD-424M</td><td>USA / Canada</td>
+    <td><span class="st u">UNVERIFIED</span></td>
+    <td>Not in the PC-Link manual, and from a different service family — but there is an owner report of running NetNamer against one. Weakest lead on this list.</td>
+  </tr>
+  <tr class="never">
+    <td class="m">Sony CDP-CX</td><td>All</td>
+    <td><span class="st n">NO</span></td>
+    <td>Control A1 / S-Link over 1/8-inch jacks, not RS-232. <a href="#brands">See below.</a></td>
+  </tr>
 </table>
 
-<h3>Possibly also — unverified</h3>
-
-<p>Two more leads, listed honestly as leads. If you own one of these, a report either
-way would settle it and would be genuinely useful to the next person who searches.</p>
-
-<table>
-  <tr><th>Model</th><th>Why it might work</th></tr>
-  <tr><td>DV-5900M, DV-5050M</td><td>Kenwood's DVD mega-changers. The JuKen project stated these should also be supported, though Kenwood shipped them a separate program (NetNamer DV). Never confirmed by anyone since.</td></tr>
-  <tr><td>CD-424M</td><td>Not in the PC-Link manual, but there is at least one owner report of running NetNamer against one. Treat as a maybe.</td></tr>
-</table>
-
-<table>
-  <tr><th>Definitely not</th><th></th></tr>
-  <tr><td>Sony CDP-CX series</td><td class="no">Different system entirely — <a href="#brands">see below</a></td></tr>
-</table>
+<div class="report">
+<p><strong>Got one of the unverified ones? Please report it.</strong> Either way is
+useful — "it worked" and "it would not talk to me" are both worth knowing, and a
+model only turns green here once an owner has actually confirmed it. Nothing is
+marked verified on reasoning alone.</p>
+<p>Open an issue on
+<a href="https://github.com/prinler/kenwood-cd-namer/issues">the repository</a> with
+your model number and what happened. If it did not work, the PowerShell tool prints
+the raw bytes, and that log tells us almost everything.</p>
+</div>
 
 <p>If there is no 9-pin serial socket on the back panel, your changer does not have
-this feature and nothing on this page will help.</p>
+this feature and nothing here will help.</p>
 
 <h2 id="feature">The feature everyone forgot about</h2>
 
