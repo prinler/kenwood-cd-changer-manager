@@ -24,6 +24,9 @@ Point it at the changer and it reads which slots hold discs, loads each one, rea
 its table of contents, identifies the album, and writes the artist and title back
 into the changer's memory. No typing 200 album names by hand.
 
+**New here, or wondering why the old Kenwood software no longer works?**
+Start with the explainer: **[What happened to NetNamer, and what to do instead](https://prinler.github.io/kenwood-cd-namer/)**
+
 ## Two ways to run it
 
 ### A Raspberry Pi box — [`pi/`](pi)

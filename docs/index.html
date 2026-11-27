@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kenwood NetNamer replacement — put disc names back on a 200-disc CD changer</title>
+<meta name="description" content="Kenwood's NetNamer PC-Link software is gone and the CDDB database it used shut down in 2020. Here is how to get disc titles back onto a CD-425M, CD-4700M, CD-4260M or DPF-J6030 changer today, with open-source software and a null-modem cable.">
+<link rel="canonical" href="https://prinler.github.io/kenwood-cd-namer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Put disc names back on a Kenwood 200-disc CD changer">
+<meta property="og:description" content="NetNamer is gone and CDDB is dead. Here is what still works on a CD-425M, CD-4700M, CD-4260M or DPF-J6030 in 2026 — plus the first public documentation of the PC-Link serial protocol.">
+<meta property="og:url" content="https://prinler.github.io/kenwood-cd-namer/">
+<meta name="robots" content="index, follow">
+<style>
+  :root{
+    --face1:#d8dadd; --face2:#a9acb1; --face3:#8c9096; --edge:#5b5e63;
+    --ink:#15171a; --paper:#f7f8f9; --dim:#53585f; --accent:#c9972b;
+    --lcd-bg:#07140d; --lcd:#39ff9e; --lcd-dim:#1f6b48; --lcd-amber:#ffb000;
+    --rule:#d9dce0;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:16.5px/1.65 Verdana,Geneva,Tahoma,sans-serif;}
+  .wrap{max-width:860px;margin:0 auto;padding:0 20px}
+  a{color:#0a5ca8}
+  a:hover{color:#063f73}
+
+  /* ---- faceplate hero ---- */
+  header.unit{background:#15171a radial-gradient(circle at 50% -20%,#2a2d31,#111316 65%);
+    padding:30px 20px 40px;border-bottom:3px solid var(--edge)}
+  .face{max-width:860px;margin:0 auto;border-radius:12px;overflow:hidden;
+    border:1px solid #2b2d31;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+  .bar{display:flex;align-items:center;gap:16px;padding:14px 18px;
+    background:linear-gradient(180deg,#2b2e33,#15171a);color:#eef0f2;flex-wrap:wrap}
+  .brand{font-weight:900;letter-spacing:.4em;font-size:22px;text-shadow:0 1px 0 #000}
+  .brand b{color:var(--accent)}
+  .sub{font-size:10.5px;letter-spacing:.26em;color:#9aa0a7;text-transform:uppercase;margin-top:4px}
+  .lcd-wrap{padding:18px;background:
+      repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 2px,rgba(0,0,0,.02) 2px 4px),
+      linear-gradient(180deg,var(--face1),var(--face2) 55%,var(--face3))}
+  .lcd{background:var(--lcd-bg);border-radius:8px;border:2px solid #04291a;
+    box-shadow:0 0 0 3px #0a0c0e,0 2px 10px rgba(0,0,0,.55) inset;padding:16px 20px;
+    font-family:"Lucida Console",Consolas,monospace;overflow:hidden}
+  .lcd .r1{display:flex;justify-content:space-between;align-items:baseline;color:var(--lcd);
+    letter-spacing:.12em;text-shadow:0 0 8px rgba(57,255,158,.5)}
+  .lcd .disc{font-size:26px;font-weight:700}
+  .lcd .mode{font-size:12px;color:var(--lcd-amber);letter-spacing:.2em}
+  .lcd .title{margin-top:10px;color:var(--lcd);font-size:15px;letter-spacing:.08em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 8px rgba(57,255,158,.45)}
+  h1{font-size:27px;line-height:1.3;margin:34px 0 10px;letter-spacing:-.2px}
+  .standfirst{font-size:18px;color:var(--dim);margin:0 0 6px}
+
+  /* ---- body ---- */
+  main{padding:10px 0 60px}
+  h2{font-size:22px;margin:46px 0 12px;padding-top:10px;border-top:2px solid var(--ink);
+    letter-spacing:-.2px}
+  h3{font-size:17px;margin:28px 0 8px}
+  p{margin:0 0 14px}
+  ul,ol{margin:0 0 16px;padding-left:22px}
+  li{margin:0 0 7px}
+  code{background:#eceef0;border:1px solid var(--rule);border-radius:4px;padding:1px 5px;
+    font-family:"Lucida Console",Consolas,monospace;font-size:13.5px}
+  pre{background:#15171a;color:#dfe3e7;border-radius:8px;padding:14px 16px;overflow:auto;
+    font-family:"Lucida Console",Consolas,monospace;font-size:13px;line-height:1.55}
+  pre b{color:var(--lcd);font-weight:400}
+  table{border-collapse:collapse;width:100%;margin:0 0 18px;font-size:15px}
+  th,td{border:1px solid var(--rule);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#ecedef}
+  blockquote{margin:0 0 16px;padding:12px 16px;background:#fff7e3;
+    border-left:4px solid var(--accent)}
+  blockquote p:last-child{margin-bottom:0}
+  .note{background:#eef4fb;border-left:4px solid #0a5ca8;padding:12px 16px;margin:0 0 16px}
+  .note p:last-child{margin-bottom:0}
+  .cta{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;
+    padding:11px 18px;border-radius:7px;font-weight:700;font-size:15px;margin:4px 8px 8px 0}
+  .cta:hover{background:#000;color:#fff}
+  .cta.alt{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+  .toc{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:22px 0}
+  .toc ol{margin:6px 0 0;padding-left:20px}
+  .toc li{margin:3px 0}
+  footer{border-top:2px solid var(--ink);padding:24px 0 50px;font-size:14px;color:var(--dim)}
+  .yes{color:#1e7a3c;font-weight:700}
+  .no{color:#a3271f;font-weight:700}
+  @media (max-width:560px){
+    .brand{font-size:18px;letter-spacing:.3em}
+    h1{font-size:23px}
+    .lcd .disc{font-size:21px}
+  }
+</style>
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@type":"FAQPage",
+  "mainEntity":[
+    {"@type":"Question","name":"Where can I download Kenwood NetNamer?",
+     "acceptedAnswer":{"@type":"Answer","text":"You cannot get it from Kenwood any more. It was only ever offered after registering your player on Kenwood's site, and that download is gone. Even a copy found elsewhere is of limited use, because NetNamer looked titles up in CDDB and the free database behind that generation of software, freedb.org, shut down in March 2020. Open-source replacements exist that use MusicBrainz instead."}},
+    {"@type":"Question","name":"Why does my Kenwood CD changer not connect to my PC?",
+     "acceptedAnswer":{"@type":"Answer","text":"The most common cause by far is the cable. PC-Link needs a null-modem (crossed) serial cable. A straight-through serial cable produces complete silence, which looks exactly like a broken changer. On most setups the USB adapter and the changer jack are both male, so you need a female-to-female null-modem cable."}},
+    {"@type":"Question","name":"Which Kenwood changers have PC-Link?",
+     "acceptedAnswer":{"@type":"Answer","text":"The 200-disc Mega-Changers with an RS-232C jack on the back: CD-425M, CD-4700M, CD-4260M and DPF-J6030. The changer identifies itself over the serial link, and these models answer as CD-425M."}},
+    {"@type":"Question","name":"Does this work on a Sony CDP-CX changer?",
+     "acceptedAnswer":{"@type":"Answer","text":"No. Sony's Mega Storage changers do not use RS-232. They use Control A1 or S-Link over 1/8 inch mono jacks, which is an entirely different protocol. Sony owners need tools built for S-Link instead."}},
+    {"@type":"Question","name":"My changer answers over serial but will not play or change discs. What is wrong?",
+     "acceptedAnswer":{"@type":"Answer","text":"Check that the changer is actually switched on rather than in standby. The PC-Link microcontroller stays powered in standby and will answer the handshake and serve titles and the disc map out of memory, while the transport itself does nothing. Commands are acknowledged and then ignored, which looks like a protocol bug but is not."}},
+    {"@type":"Question","name":"Do the disc names survive a power cut?",
+     "acceptedAnswer":{"@type":"Answer","text":"Yes. Titles are written into the changer's own non-volatile memory, 25 characters per disc. Once written, the computer is no longer needed, and the changer scrolls the titles on its front panel on its own."}}
+  ]
+}
+</script>
+</head>
+<body>
+
+<header class="unit">
+  <div class="face">
+    <div class="bar">
+      <div>
+        <div class="brand"><b>KEN</b>WOOD</div>
+        <div class="sub">Multiple Compact Disc Player &middot; PC-Link</div>
+      </div>
+    </div>
+    <div class="lcd-wrap">
+      <div class="lcd">
+        <div class="r1">
+          <div><span class="disc">014</span> <span style="color:var(--lcd-dim);font-size:13px">TRK 03</span></div>
+          <div class="mode">PLAYING</div>
+        </div>
+        <div class="title">METALLICA - KILL 'EM ALL</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<main>
+
+<h1>Your 200-disc changer can still show disc names. The software just died.</h1>
+
+<p class="standfirst">Kenwood's NetNamer is gone, and the database it depended on shut down in 2020.
+Here is what actually works in 2026 — and why the thing you are about to blame is
+almost certainly the cable.</p>
+
+<div class="toc">
+  <strong>On this page</strong>
+  <ol>
+    <li><a href="#applies">Does this apply to your changer?</a></li>
+    <li><a href="#feature">The feature everyone forgot about</a></li>
+    <li><a href="#died">Why it stopped working</a></li>
+    <li><a href="#need">What you need</a></li>
+    <li><a href="#cable">The cable, which is the whole ballgame</a></li>
+    <li><a href="#software">Software that works today</a></li>
+    <li><a href="#identify">How discs get identified now that CDDB is gone</a></li>
+    <li><a href="#wrong">When it goes wrong</a></li>
+    <li><a href="#brands">Sony, Pioneer and everyone else</a></li>
+    <li><a href="#protocol">The protocol, documented</a></li>
+  </ol>
+</div>
+
+<h2 id="applies">Does this apply to your changer?</h2>
+
+<p>This page is about Kenwood's 200-disc Mega-Changers — the ones with a 9-pin
+<strong>RS-232C</strong> jack on the back, labelled PC-Link.</p>
+
+<table>
+  <tr><th>Model</th><th>PC-Link</th><th>Status</th></tr>
+  <tr><td>CD-425M</td><td class="yes">Yes</td><td>Tested on real hardware</td></tr>
+  <tr><td>DPF-J6030</td><td class="yes">Yes</td><td>Same unit as the CD-425M; tested by others</td></tr>
+  <tr><td>CD-4700M</td><td class="yes">Yes</td><td>Same protocol, untested — reports welcome</td></tr>
+  <tr><td>CD-4260M</td><td class="yes">Yes</td><td>Same protocol, untested — reports welcome</td></tr>
+  <tr><td>Sony CDP-CX series</td><td class="no">No</td><td>Different system entirely — <a href="#brands">see below</a></td></tr>
+</table>
+
+<p>If there is no 9-pin serial socket on the back panel, your changer does not have
+this feature and nothing on this page will help. Kenwood's DVD mega-changers used a
+separate program and are not covered here.</p>
+
+<h2 id="feature">The feature everyone forgot about</h2>
+
+<p>These changers hold 200 discs. Without titles, that is 200 numbered slots and a
+sheet of paper — which is how most of them are used today, and why most of them sit
+in garages.</p>
+
+<p>But the changer has memory for a <strong>25-character title per slot</strong>, and
+it scrolls that title across the front panel as the disc plays. You can enter titles
+by hand with the remote, 200 times, one character at a time, which nobody has ever
+finished. Or you can push them in over the serial port in a few minutes.</p>
+
+<p>That is what the PC-Link jack is for. It was a genuinely good idea sold about
+fifteen years too early.</p>
+
+<pre>Slot 014    <b>METALLICA - KILL 'EM ALL</b>
+Slot 015    <b>METALLICA - METALLICA</b>
+Slot 020    <b>50 CENT - MANY MEN</b>
+Slot 025    <b>SUBLIME - 40 OZ. TO FREEDOM</b></pre>
+
+<p>Once written, the titles live in the changer's own non-volatile memory. The
+computer is no longer involved. Unplug everything and the changer keeps showing them
+— that is the part worth doing.</p>
+
+<h2 id="died">Why it stopped working</h2>
+
+<p>Three separate things broke, which is why this feels so dead.</p>
+
+<h3>1. The database it relied on shut down</h3>
+
+<p>NetNamer did not know what your discs were. It read each disc's table of contents
+and asked <strong>CDDB</strong> over the internet. The free database that generation
+of software depended on, <strong>freedb.org, shut down on 31 March 2020</strong>, and
+CDDB itself had long since become the commercial Gracenote service. So even a working
+copy of NetNamer on a working PC now asks a question that nothing answers.</p>
+
+<h3>2. You cannot get the software any more</h3>
+
+<p>Kenwood never put NetNamer on a shelf. You had to register your player on
+Kenwood's site, after which a download link appeared in your account. Those pages are
+long gone. This is why hi-fi forums have twenty-year-old threads of people asking each
+other to email them a copy — and why that copy, if it arrives, runs into problem 1.</p>
+
+<h3>3. It was Windows-95-to-XP software</h3>
+
+<p>Written in the era of 9-pin COM ports and installers that expected to be
+administrator. Even running it in a virtual machine leaves you fighting serial port
+passthrough for an evening.</p>
+
+<blockquote>
+<p><strong>The good news:</strong> none of that touched the changer. The hardware and
+the protocol are both fine. Only the software around it rotted, and software can be
+rewritten.</p>
+</blockquote>
+
+<h2 id="need">What you need</h2>
+
+<table>
+  <tr><th>Part</th><th>Notes</th></tr>
+  <tr><td>The changer</td><td>CD-425M, CD-4700M, CD-4260M or DPF-J6030</td></tr>
+  <tr><td>A computer</td><td>Any Windows PC, or a Raspberry Pi if you want a box that lives behind the stereo</td></tr>
+  <tr><td>USB-to-serial adapter</td><td>FTDI, CH340, CP2102 — any of them work. Only needed if your computer has no 9-pin port</td></tr>
+  <tr><td><strong>Null-modem cable</strong></td><td><strong>Read the next section before buying one.</strong></td></tr>
+</table>
+
+<h2 id="cable">The cable, which is the whole ballgame</h2>
+
+<p>If you take one thing from this page, take this.</p>
+
+<blockquote>
+<p>It must be a <strong>null-modem</strong> cable — sometimes sold as a crossover or,
+in Kenwood's own manual, a "reverse type" cable. A straight-through serial cable
+produces <strong>total silence</strong>, which is indistinguishable from a dead
+changer, a dead adapter or broken software.</p>
+</blockquote>
+
+<p>People spend days on this. They swap adapters, reinstall drivers, try other
+software, and conclude the changer's serial port is faulty. It almost never is.</p>
+
+<p>There is a second trap underneath the first. On most setups the USB adapter's plug
+and the changer's jack are <strong>both male</strong>, so the cable you need is
+<strong>female-to-female</strong>. A male-to-female null-modem cable — the common one
+— will not physically connect to both ends.</p>
+
+<p>Wiring your own:</p>
+
+<table>
+  <tr><th>Connection</th><th>Purpose</th></tr>
+  <tr><td>2 &harr; 3</td><td>receive to transmit</td></tr>
+  <tr><td>3 &harr; 2</td><td>transmit to receive</td></tr>
+  <tr><td>5 &mdash; 5</td><td>ground, straight through</td></tr>
+  <tr><td>4 &harr; 6 and 6 &harr; 4</td><td>handshake loop</td></tr>
+  <tr><td>7 &harr; 8 and 8 &harr; 7</td><td>handshake loop</td></tr>
+</table>
+
+<p>Pins 1 and 9 are unused. Strictly only 2, 3 and 5 carry data, but wire the
+handshake pairs anyway — they cost nothing and some adapters sulk without them.
+The link runs at <strong>9600 baud, 8 data bits, no parity, two stop bits</strong>.
+Two stop bits is unusual and catches people writing their own code.</p>
+
+<p><a href="wiring.svg">Wiring diagram (SVG)</a></p>
+
+<h2 id="software">Software that works today</h2>
+
+<p>Two independent open-source projects have brought this back. They are different
+shapes and you should pick on that basis, not on which one you found first.</p>
+
+<h3>Kenwood CD Namer — this project</h3>
+
+<p>Three things in one repository:</p>
+
+<ul>
+  <li><strong>A Raspberry Pi appliance.</strong> A Pi, a USB-serial adapter and a
+  cable become a box that sits behind the stereo with no screen and no keyboard. It
+  serves a web page at <code>kenwood.local</code> that you open from a phone. It finds
+  the changer on whatever adapter you plugged in, and if it has no WiFi it raises its
+  own network so you can point it at yours. Nothing to configure.</li>
+  <li><strong>A single-file Windows program.</strong> 36&nbsp;KB, no installer, no
+  runtime to download. Roughly what NetNamer would be if it had been written this
+  decade.</li>
+  <li><strong>A PowerShell script</strong> that drives the protocol one command at a
+  time, for when something is wrong and you want to see the actual bytes.</li>
+</ul>
+
+<p><a class="cta" href="https://github.com/prinler/kenwood-cd-namer">Kenwood CD Namer on GitHub</a></p>
+
+<h3>MegaSpin — a desktop app</h3>
+
+<p>If you want a proper desktop application rather than an appliance,
+<a href="https://github.com/pasce/megaspin">MegaSpin</a> is excellent and you should
+use it. It runs on Windows and Linux, and it goes further than this project does on
+the library side: a browsable cover grid with art from the Cover Art Archive, sorting
+and grouping, playlists, user files, genres, a protocol console and a simulator. It
+was reverse-engineered independently, and it is MIT licensed.</p>
+
+<table>
+  <tr><th></th><th>Kenwood CD Namer</th><th>MegaSpin</th></tr>
+  <tr><td>Shape</td><td>Headless box + web page, or a small Windows exe</td><td>Desktop application</td></tr>
+  <tr><td>Runs on</td><td>Raspberry Pi, Windows</td><td>Windows, Linux</td></tr>
+  <tr><td>Cover art library</td><td>No</td><td>Yes</td></tr>
+  <tr><td>Playlists and user files</td><td>No</td><td>Yes</td></tr>
+  <tr><td>Needs a computer left running</td><td>No</td><td>Yes, while in use</td></tr>
+  <tr><td>Protocol documentation</td><td>Yes, published</td><td>Not published</td></tr>
+  <tr><td>Licence</td><td>GPLv2</td><td>MIT</td></tr>
+</table>
+
+<p>They are not really competing. One is a tool you open; the other is a thing you
+install once and forget. Both write to the same changer memory in the same way.</p>
+
+<h2 id="identify">How discs get identified now that CDDB is gone</h2>
+
+<p>The changer can tell a computer each disc's <strong>table of contents</strong> —
+how many tracks and how long each one is. That is the fingerprint used to recognise a
+disc without reading a note of audio.</p>
+
+<p>The replacement for CDDB is <a href="https://musicbrainz.org/">MusicBrainz</a>,
+which is community-run, free, and still very much alive. But there is a wrinkle worth
+knowing if you are writing your own code.</p>
+
+<p>A classic CDDB or MusicBrainz <em>disc ID</em> is an exact hash of the track
+offsets in frames — <sup>1</sup>/<sub>75</sub> of a second. <strong>The changer only
+reports whole seconds.</strong> So the exact ID computed from what the changer tells
+you almost never matches anything.</p>
+
+<p>The way around it is MusicBrainz's <strong>fuzzy TOC lookup</strong>, which takes
+the track layout and returns candidates ranked by how closely the lengths line up.
+Pick the one with the smallest total difference and it is reliable in practice — a
+table of contents read off a changer matches published track lengths to within a
+fraction of a second.</p>
+
+<h2 id="wrong">When it goes wrong</h2>
+
+<h3>Nothing at all comes back</h3>
+<p>The cable. See above. It is the cable.</p>
+
+<h3>It reports the model, but nothing plays or moves</h3>
+<p>This one is genuinely confusing, and it cost us a day.</p>
+<p>The changer will answer the handshake, list which slots hold discs, read titles
+back and even accept new ones — and simultaneously ignore every instruction to play,
+stop or change disc. Commands are acknowledged and then nothing happens.</p>
+<p>That is what <strong>standby</strong> looks like from the other end of the wire.
+The PC-Link microcontroller stays powered while the deck itself is asleep, so anything
+served out of memory works perfectly and anything mechanical does not. Check the
+changer is actually switched on.</p>
+<p>The useful corollary: <strong>naming does not need the mechanism.</strong> Titles
+live in memory, so you can name a changer that never spins a disc. Only reading a
+table of contents — and therefore identifying unknown discs — needs the deck to
+physically load them.</p>
+
+<h3>Identification says "no TOC" on some discs</h3>
+<p>The changer has to load each disc to read its table of contents, which takes a few
+seconds per disc. A scratched or filthy disc may never report one. Clean it, or type
+that one title by hand.</p>
+
+<h3>Titles come out truncated</h3>
+<p>The changer stores 25 characters. That is the hardware, not the software.
+"The Smashing Pumpkins - Mellon Collie" does not fit, and never did.</p>
+
+<h2 id="brands">Sony, Pioneer and everyone else</h2>
+
+<p><strong>Sony CDP-CX Mega Storage changers</strong> — the 200, 300 and 400-disc
+carousels — do <em>not</em> use RS-232. They use <strong>Control A1</strong> (later
+Control A1&nbsp;II, also called S-Link) over 1/8-inch mono jacks. Completely different
+electrical connection, completely different protocol. Nothing on this page applies.
+Sony owners historically used tools built for S-Link, such as Wintrax and CDPrimate,
+and there is a long history of homebrew S-Link interfaces in the Linux world. Those
+are the threads to pull.</p>
+
+<p><strong>Other brands.</strong> Several manufacturers put some kind of control port
+on their big changers, and most of those protocols were never documented publicly
+either. If you have one and you are willing to capture traffic from the original
+software, that is exactly how both projects on this page came to exist.</p>
+
+<h2 id="protocol">The protocol, documented</h2>
+
+<p>Kenwood never published PC-Link. The protocol was decoded in 2000–2002 by the
+<strong>JuKen</strong> project from captures of NetNamer talking to a real CD-425M,
+and that work sat largely unread on SourceForge for two decades.</p>
+
+<p>This repository contains what is, as far as we can tell, the only public
+specification of it: framing, the checksum, how the two sides take turns on the wire,
+every command and event, the enumerations, and the exact sequence NetNamer used to
+write names. Every byte layout was checked against hardware.</p>
+
+<p><a class="cta" href="https://github.com/prinler/kenwood-cd-namer/blob/main/docs/PROTOCOL.md">Read the protocol documentation</a>
+<a class="cta alt" href="https://github.com/prinler/kenwood-cd-namer">Browse the code</a></p>
+
+<p>If you have one of these changers — especially a CD-4700M or CD-4260M, which
+nobody has confirmed yet — a report either way is genuinely useful. Open an issue on
+the repository.</p>
+
+<h2>Credit</h2>
+
+<p>The original decoding was done by <strong>deadsock</strong> and
+<strong>tomb9999</strong> on the <a href="https://sourceforge.net/projects/juken">JuKen
+project</a>, released under the GPL. Everything here rests on that work, two decades
+later, which is the whole argument for publishing protocol notes even when nobody
+seems to want them.</p>
+
+</main>
+
+<footer>
+  <p>Kenwood CD Namer — GPLv2. Not affiliated with, endorsed by, or connected to
+  JVCKenwood. "Kenwood", "NetNamer" and "PC-Link" are used only to identify the
+  hardware this software talks to. Sony, Control A1 and S-Link are referred to for the
+  same reason.</p>
+  <p><a href="https://github.com/prinler/kenwood-cd-namer">Source on GitHub</a></p>
+</footer>
+</div>
+
+</body>
+</html>
