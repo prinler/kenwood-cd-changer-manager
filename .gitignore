@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+catalog.db
+*.log
+# build output - built from source with app/build.cmd
+app/KenwoodCdNamer.exe
+*.bak

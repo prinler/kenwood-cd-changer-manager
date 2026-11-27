@@ -1,0 +1,527 @@
+#!/usr/bin/env python3
+"""
+Kenwood CD Namer - Pi web edition.
+
+A small Flask app that drives a Kenwood 200-disc changer over PC-Link and serves
+a 1990s-Kenwood-styled web UI at http://kenwood.local/ to catalog and name discs.
+
+Runs standalone on a Raspberry Pi. No cloud, no accounts; the only outbound calls
+are to MusicBrainz to identify discs.
+"""
+
+import json
+import os
+import sqlite3
+import threading
+import time
+
+from flask import Flask, g, jsonify, render_template, request
+
+import kenwood
+import musicbrainz
+import netsetup
+
+DB_PATH = os.environ.get("KENWOOD_DB", "/opt/kenwood/catalog.db")
+MODELS = ["CD-425M", "CD-4700M", "CD-4260M", "DPF-J6030"]
+
+app = Flask(__name__)
+
+# ----------------------------------------------------------------- global link + job state
+link = None                      # kenwood.Kenwood instance when connected
+live = {"slot": None, "track": None, "state": None, "door": None,
+        "events": 0, "last_event": None}
+job = {"running": False, "name": "", "done": 0, "total": 0, "log": [], "cancel": False}
+_joblock = threading.Lock()
+
+
+def log(msg):
+    job["log"].append("%s  %s" % (time.strftime("%H:%M:%S"), msg))
+    job["log"][:] = job["log"][-400:]
+
+
+def on_event(state):
+    live.update(state)
+    live["events"] = live.get("events", 0) + 1
+    live["last_event"] = time.time()
+
+
+# ----------------------------------------------------------------- db
+def db():
+    d = getattr(g, "_db", None)
+    if d is None:
+        d = g._db = sqlite3.connect(DB_PATH)
+        d.row_factory = sqlite3.Row
+    return d
+
+
+def init_db():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    c = sqlite3.connect(DB_PATH)
+    c.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS discs(
+            slot INTEGER PRIMARY KEY, tracks INTEGER, present INTEGER,
+            artist TEXT, album TEXT, title TEXT, track_names TEXT, mbid TEXT, status TEXT);
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+        """
+    )
+    for s in range(1, 201):
+        c.execute("INSERT OR IGNORE INTO discs(slot,status) VALUES(?, '')", (s,))
+    c.commit()
+    c.close()
+
+
+def setting(key, default=None):
+    c = sqlite3.connect(DB_PATH)
+    row = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    c.close()
+    return row[0] if row else default
+
+
+def set_setting(key, value):
+    c = sqlite3.connect(DB_PATH)
+    c.execute("INSERT INTO settings(key,value) VALUES(?,?) "
+              "ON CONFLICT(key) DO UPDATE SET value=?", (key, value, value))
+    c.commit()
+    c.close()
+
+
+def _conn():
+    c = sqlite3.connect(DB_PATH)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+@app.teardown_appcontext
+def _close(_):
+    d = getattr(g, "_db", None)
+    if d is not None:
+        d.close()
+
+
+# ----------------------------------------------------------------- connection
+#
+# The box finds the changer by itself. There is no port to pick and nothing to
+# click: on boot it tries every serial port it can see, keeps the one that
+# answers, and goes back to looking if the changer is unplugged or switched off.
+
+_conn_lock = threading.Lock()
+_manual_off = False
+HEALTH_EVERY = 30.0          # seconds between "are you still there?" checks
+_health = {"next": 0.0}
+
+finder = {"state": "starting", "message": "Looking for the changer...",
+          "port": None, "ports_seen": [], "since": time.time()}
+
+
+def _set_finder(state, message, port=None):
+    finder.update(state=state, message=message, port=port, since=time.time())
+
+
+def _candidate_ports():
+    """Every serial port the Pi can see, with the one that worked last time first."""
+    try:
+        seen = kenwood.list_ports()
+    except Exception:
+        seen = []
+    finder["ports_seen"] = list(seen)
+    remembered = setting("port")
+    if remembered and remembered in seen:
+        return [remembered] + [p for p in seen if p != remembered]
+    return seen
+
+
+def _probe(port):
+    """Open a port and ask what is on the other end. Returns a live link or None."""
+    k = kenwood.Kenwood(port, on_event=on_event, on_log=log)
+    try:
+        k.open()
+        if k.handshake() and k.model:
+            return k
+        k.close()
+    except Exception:
+        try:
+            k.close()
+        except Exception:
+            pass
+    return None
+
+
+def do_connect(port=None):
+    global link
+    with _conn_lock:
+        if link:
+            return True, link.model
+        ports = [port] if port else _candidate_ports()
+        if not ports:
+            _set_finder("no-adapter",
+                        "No USB-serial adapter found. Plug the adapter into the Pi.")
+            return False, finder["message"]
+        if finder["state"] != "searching":
+            _set_finder("searching",
+                        "Checking %d serial port%s for a changer..."
+                        % (len(ports), "" if len(ports) == 1 else "s"))
+        for p in ports:
+            k = _probe(p)
+            if k:
+                link = k
+                set_setting("port", p)
+                _set_finder("connected", "Connected to %s" % k.model, p)
+                log("Connected on %s: %s" % (p, k.model))
+                _maybe_first_scan()
+                return True, k.model
+        _set_finder("no-answer",
+                    "Adapter on %s, but nothing answered. Check the null-modem "
+                    "cable and that the changer is switched on."
+                    % ", ".join(ports))
+        return False, finder["message"]
+
+
+def do_disconnect():
+    global link
+    if link:
+        try:
+            link.close()
+        except Exception:
+            pass
+        link = None
+    _set_finder("off", "Disconnected.")
+
+
+def _maybe_first_scan():
+    """First time a changer is ever seen, map which slots hold a disc. Two seconds,
+    and it means a new owner opens the page to a filled-in shelf instead of 200
+    blank rows. It only reads presence; nothing is written to the changer."""
+    try:
+        if setting("first_scan_done"):
+            return
+        set_setting("first_scan_done", "1")
+        run_job("First scan", lambda: scan_work(1, 200))
+    except Exception:
+        pass
+
+
+def _supervisor():
+    """Keeps the link healthy without anyone watching: finds the changer on boot,
+    notices when it disappears, and picks it up again when it comes back."""
+    while True:
+        time.sleep(4)
+        try:
+            if _manual_off:
+                continue
+            if link is None:
+                do_connect()
+                continue
+            if job["running"] or time.time() < _health["next"]:
+                continue
+            _health["next"] = time.time() + HEALTH_EVERY
+            try:
+                alive = bool(link.handshake())
+            except Exception:
+                alive = False
+            if alive:
+                if finder["state"] != "connected":
+                    _set_finder("connected", "Connected to %s" % link.model,
+                                link.port_name)
+            else:
+                log("Lost contact with the changer - looking for it again.")
+                do_disconnect()
+                _set_finder("searching", "Lost the changer. Looking again...")
+        except Exception:
+            pass
+
+
+# ----------------------------------------------------------------- background jobs
+def run_job(name, fn):
+    if not _joblock.acquire(blocking=False):
+        return False
+    job.update(running=True, name=name, done=0, total=0, cancel=False)
+    log("%s started" % name)
+
+    def wrap():
+        try:
+            fn()
+        except Exception as e:
+            log("ERROR: %s" % e)
+        finally:
+            job["running"] = False
+            log("%s finished" % name)
+            _joblock.release()
+
+    threading.Thread(target=wrap, daemon=True).start()
+    return True
+
+
+def _propose_title(artist, album, mode):
+    t = album if mode == "album" else artist if mode == "artist" else ("%s - %s" % (artist, album))
+    return t[:25].strip()
+
+
+def scan_work(frm, to):
+    job["total"] = to - frm + 1
+    c = _conn()
+    found = 0
+    for s in range(frm, to + 1):
+        if job["cancel"]:
+            break
+        tc = link.disc_info(s)
+        present = 1 if tc > 0 else 0
+        status = "disc present" if tc > 0 else ("empty" if tc == 0 else "no reply")
+        c.execute("UPDATE discs SET tracks=?,present=?,status=? WHERE slot=?",
+                  (tc, present, status, s))
+        c.commit()
+        if present:
+            found += 1
+        job["done"] = s - frm + 1
+    c.close()
+    log("Scan done. Discs present: %d" % found)
+
+
+def identify_work(frm, to, mode):
+    job["total"] = to - frm + 1
+    c = _conn()
+    matched = 0
+    for s in range(frm, to + 1):
+        if job["cancel"]:
+            break
+        job["done"] = s - frm + 1
+        tc = link.disc_info(s)
+        if tc <= 0:
+            c.execute("UPDATE discs SET present=0,status=? WHERE slot=?",
+                      ("empty" if tc == 0 else "no reply", s))
+            c.commit()
+            continue
+        c.execute("UPDATE discs SET present=1,tracks=?,status='loading...' WHERE slot=?", (tc, s))
+        c.commit()
+        toc = link.load_and_toc(s)
+        if not toc:
+            c.execute("UPDATE discs SET status='no TOC' WHERE slot=?", (s,))
+            c.commit()
+            continue
+        c.execute("UPDATE discs SET status='looking up...' WHERE slot=?", (s,))
+        c.commit()
+        mb = musicbrainz.lookup(toc)
+        if not mb:
+            c.execute("UPDATE discs SET status='not in MusicBrainz' WHERE slot=?", (s,))
+            c.commit()
+            continue
+        title = _propose_title(mb["artist"], mb["album"], mode)
+        c.execute("UPDATE discs SET artist=?,album=?,title=?,track_names=?,mbid=?,status='identified' WHERE slot=?",
+                  (mb["artist"], mb["album"], title, json.dumps(mb["tracks"]), mb["mbid"], s))
+        c.commit()
+        matched += 1
+        log("slot %d: %s - %s (%.1fs/trk)" % (s, mb["artist"], mb["album"], mb["diff"]))
+    c.close()
+    log("Identify done. Matched: %d" % matched)
+
+
+def write_work(slots, write_tracks):
+    job["total"] = len(slots)
+    c = _conn()
+    done = 0
+    for i, s in enumerate(slots):
+        if job["cancel"]:
+            break
+        job["done"] = i + 1
+        row = c.execute("SELECT title,track_names FROM discs WHERE slot=?", (s,)).fetchone()
+        if not row or not row["title"]:
+            continue
+        tracks = json.loads(row["track_names"]) if (write_tracks and row["track_names"]) else None
+        try:
+            link.write_names(s, row["title"], tracks, 0, 25)
+            c.execute("UPDATE discs SET status='written' WHERE slot=?", (s,))
+            c.commit()
+            done += 1
+            log('slot %d: wrote "%s"' % (s, row["title"]))
+        except Exception as e:
+            c.execute("UPDATE discs SET status='write failed' WHERE slot=?", (s,))
+            c.commit()
+            log("slot %d write failed: %s" % (s, e))
+        time.sleep(0.15)
+    c.close()
+    log("Write done. Discs named: %d" % done)
+
+
+# ----------------------------------------------------------------- routes
+@app.route("/")
+def index():
+    return render_template("index.html", models=MODELS,
+                           model=setting("model", "CD-425M"))
+
+
+@app.route("/api/state")
+def api_state():
+    return jsonify({
+        "connected": link is not None,
+        "model": (link.model if link else ""),
+        "chosen_model": setting("model", "CD-425M"),
+        "live": live,
+        "job": {k: job[k] for k in ("running", "name", "done", "total")},
+        "finder": finder,
+        "wifi": {k: netsetup.state[k] for k in
+                 ("mode", "ssid", "ip", "message", "hotspot_ssid",
+                  "hotspot_pass", "last_error")},
+    })
+
+
+@app.route("/api/ports")
+def api_ports():
+    return jsonify(kenwood.list_ports())
+
+
+@app.route("/api/connect", methods=["POST"])
+def api_connect():
+    data = request.get_json(silent=True) or {}
+    global _manual_off
+    _manual_off = False
+    if data.get("model"):
+        set_setting("model", data["model"])
+    ok, msg = do_connect(data.get("port"))
+    return jsonify({"ok": ok, "message": msg})
+
+
+@app.route("/api/disconnect", methods=["POST"])
+def api_disconnect():
+    global _manual_off
+    _manual_off = True
+    do_disconnect()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/slots")
+def api_slots():
+    rows = db().execute(
+        "SELECT slot,tracks,present,artist,album,title,mbid,status FROM discs ORDER BY slot").fetchall()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/slot/<int:slot>", methods=["POST"])
+def api_slot(slot):
+    data = request.get_json(silent=True) or {}
+    if "title" in data:
+        db().execute("UPDATE discs SET title=? WHERE slot=?", (data["title"][:25], slot))
+        db().commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/scan", methods=["POST"])
+def api_scan():
+    if not link:
+        return jsonify({"ok": False, "message": "Connect first"})
+    d = request.get_json(silent=True) or {}
+    frm, to = int(d.get("from", 1)), int(d.get("to", 200))
+    ok = run_job("Scan %d-%d" % (frm, to), lambda: scan_work(frm, to))
+    return jsonify({"ok": ok, "message": "" if ok else "A job is already running"})
+
+
+@app.route("/api/identify", methods=["POST"])
+def api_identify():
+    if not link:
+        return jsonify({"ok": False, "message": "Connect first"})
+    d = request.get_json(silent=True) or {}
+    frm, to = int(d.get("from", 1)), int(d.get("to", 200))
+    mode = d.get("mode", "artist-album")
+    ok = run_job("Identify %d-%d" % (frm, to), lambda: identify_work(frm, to, mode))
+    return jsonify({"ok": ok, "message": "" if ok else "A job is already running"})
+
+
+@app.route("/api/write", methods=["POST"])
+def api_write():
+    if not link:
+        return jsonify({"ok": False, "message": "Connect first"})
+    d = request.get_json(silent=True) or {}
+    write_tracks = bool(d.get("tracks", True))
+    if d.get("slots"):
+        slots = [int(x) for x in d["slots"]]
+    else:
+        rows = _conn().execute("SELECT slot FROM discs WHERE title IS NOT NULL AND title<>'' ORDER BY slot").fetchall()
+        slots = [r[0] for r in rows]
+    if not slots:
+        return jsonify({"ok": False, "message": "No titles to write"})
+    ok = run_job("Write %d disc(s)" % len(slots), lambda: write_work(slots, write_tracks))
+    return jsonify({"ok": ok, "message": "" if ok else "A job is already running"})
+
+
+@app.route("/api/transport/<action>", methods=["POST"])
+def api_transport(action):
+    if not link:
+        return jsonify({"ok": False, "message": "Connect first"})
+    try:
+        ok = link.do_action(action)
+        return jsonify({"ok": bool(ok), "message": "" if ok else
+                        "The changer did not answer - it may be locked up. Power-cycle the changer."})
+    except Exception as e:
+        return jsonify({"ok": False, "message": str(e)})
+
+
+@app.route("/api/goto/<int:slot>", methods=["POST"])
+def api_goto(slot):
+    if not link:
+        return jsonify({"ok": False, "message": "Connect first"})
+    ok = link.change_disc(slot, 1, 1)
+    return jsonify({"ok": bool(ok), "message": "" if ok else
+                    "The changer did not answer - it may be locked up. Power-cycle the changer."})
+
+
+@app.route("/api/cancel", methods=["POST"])
+def api_cancel():
+    job["cancel"] = True
+    return jsonify({"ok": True})
+
+
+@app.route("/api/wifi")
+def api_wifi():
+    s = dict(netsetup.state)
+    s["known"] = netsetup.known_networks()
+    return jsonify(s)
+
+
+@app.route("/api/wifi/scan", methods=["POST"])
+def api_wifi_scan():
+    # One radio cannot host the setup network and hunt for others at the same
+    # time, so while the hotspot is up we serve the list taken just before it
+    # came up, and let the owner type an SSID by hand if theirs is missing.
+    live_scan = not netsetup.hotspot_is_up()
+    nets = netsetup.scan(rescan=True) if live_scan else netsetup.state["networks"]
+    return jsonify({"networks": nets, "live": live_scan,
+                    "scanned_at": netsetup.state["scanned_at"]})
+
+
+@app.route("/api/wifi/join", methods=["POST"])
+def api_wifi_join():
+    d = request.get_json(silent=True) or {}
+    ssid = (d.get("ssid") or "").strip()
+    if not ssid:
+        return jsonify({"ok": False, "message": "Pick a network first."})
+    threading.Thread(target=netsetup.join,
+                     args=(ssid, d.get("password") or None), daemon=True).start()
+    return jsonify({"ok": True, "message":
+                    "Joining \u201c%s\u201d. If this box is serving the setup "
+                    "network you will drop off it now - reconnect to your home "
+                    "WiFi and open http://kenwood.local/. If it fails, the setup "
+                    "network comes back in about a minute." % ssid})
+
+
+@app.route("/api/wifi/forget", methods=["POST"])
+def api_wifi_forget():
+    d = request.get_json(silent=True) or {}
+    if d.get("ssid"):
+        netsetup.forget(d["ssid"])
+    return jsonify({"ok": True})
+
+
+@app.route("/api/log")
+def api_log():
+    return jsonify(job["log"][-200:])
+
+
+def main():
+    init_db()
+    threading.Thread(target=_supervisor, daemon=True).start()
+    threading.Thread(target=netsetup.supervisor, kwargs={"log": log},
+                     daemon=True).start()
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "80")), threaded=True)
+
+
+if __name__ == "__main__":
+    main()

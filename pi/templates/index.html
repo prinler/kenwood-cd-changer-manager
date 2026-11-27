@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KENWOOD &middot; CD Namer</title>
+<style>
+  :root{
+    --face1:#d8dadd; --face2:#a9acb1; --face3:#8c9096; --edge:#5b5e63;
+    --ink:#1c1e22; --dim:#4a4e55; --accent:#c9972b;
+    --lcd-bg:#07140d; --lcd:#39ff9e; --lcd-dim:#1f6b48; --lcd-amber:#ffb000;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#15171a radial-gradient(circle at 50% -10%,#2a2d31,#111316 60%);
+    font-family:Verdana,Geneva,Tahoma,sans-serif;color:var(--ink);padding:14px;}
+  .unit{max-width:1024px;margin:0 auto;border-radius:12px;overflow:hidden;
+    border:1px solid #2b2d31;box-shadow:0 18px 50px rgba(0,0,0,.6),0 2px 0 #e9ebee inset;}
+  /* brushed metal faceplate */
+  .face{background:
+      repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 2px,rgba(0,0,0,.02) 2px 4px),
+      linear-gradient(180deg,var(--face1),var(--face2) 55%,var(--face3));}
+  header{display:flex;align-items:center;gap:16px;padding:14px 18px;border-bottom:2px solid var(--edge);
+    background:linear-gradient(180deg,#2b2e33,#15171a);color:#eef0f2;}
+  .brand{font-weight:900;letter-spacing:.42em;font-size:26px;
+    text-shadow:0 1px 0 #000,0 0 14px rgba(201,151,43,.25);}
+  .brand b{color:var(--accent)}
+  .sub{font-size:11px;letter-spacing:.28em;color:#9aa0a7;text-transform:uppercase;margin-top:3px}
+  .model{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .model select{background:#0c0e11;color:#cfd3d8;border:1px solid #3a3d42;border-radius:5px;
+    padding:6px 8px;font-size:12px;letter-spacing:.1em}
+  /* LCD */
+  .lcd-wrap{padding:16px 18px;background:linear-gradient(180deg,var(--face2),var(--face3));}
+  .lcd{background:var(--lcd-bg);border-radius:8px;border:2px solid #04291a;
+    box-shadow:0 0 0 3px #0a0c0e,0 2px 10px rgba(0,0,0,.55) inset;
+    padding:14px 18px;position:relative;overflow:hidden;font-family:"Lucida Console",Consolas,monospace;}
+  .lcd .row1{display:flex;justify-content:space-between;align-items:baseline;color:var(--lcd);
+    text-shadow:0 0 8px rgba(57,255,158,.55);letter-spacing:.12em;}
+  .lcd .disc{font-size:30px;font-weight:700}
+  .lcd .mode{font-size:13px;color:var(--lcd-amber);text-shadow:0 0 8px rgba(255,176,0,.5);letter-spacing:.2em}
+  .lcd .track{color:var(--lcd-dim)}
+  .marquee{margin-top:8px;height:26px;overflow:hidden;white-space:nowrap;position:relative}
+  .marquee span{display:inline-block;padding-left:100%;font-size:19px;color:var(--lcd);
+    text-shadow:0 0 8px rgba(57,255,158,.5);letter-spacing:.18em;animation:scroll 12s linear infinite}
+  @keyframes scroll{to{transform:translateX(-100%)}}
+  .lcd::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px)}
+  /* transport + controls */
+  .panel{padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .btn{cursor:pointer;border:1px solid var(--edge);border-radius:7px;padding:9px 14px;font-size:12px;
+    font-weight:700;letter-spacing:.06em;color:#20242a;
+    background:linear-gradient(180deg,#f3f4f6,#c6c9cd);
+    box-shadow:0 1px 0 #fff inset,0 -2px 4px rgba(0,0,0,.12) inset,0 2px 3px rgba(0,0,0,.25)}
+  .btn:active{background:linear-gradient(180deg,#c6c9cd,#eef0f2);box-shadow:0 1px 3px rgba(0,0,0,.4) inset}
+  .btn.go{color:#0b2a17;background:linear-gradient(180deg,#8ff0bf,#2fae76);border-color:#1b6b45}
+  .btn.warn{color:#3a2300;background:linear-gradient(180deg,#ffd98a,#e0a233);border-color:#a5761f}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .pill{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#2a2d31;
+    background:#e9ebee;border:1px solid #b7bbc0;border-radius:20px;padding:5px 12px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#b33;box-shadow:0 0 7px #b33;display:inline-block;margin-right:6px}
+  .dot.on{background:#39d98a;box-shadow:0 0 8px #39d98a}
+  .sep{flex-basis:100%;height:0}
+  input.n{width:54px;background:#0c0e11;color:#cfd3d8;border:1px solid #3a3d42;border-radius:5px;padding:6px}
+  label.c{font-size:12px;color:#20242a;display:inline-flex;align-items:center;gap:5px}
+  /* directory */
+  .dir{background:#0e1013;padding:0 10px 12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;color:#cfd3d8}
+  thead th{position:sticky;top:0;background:#1b1e22;color:#8f959c;text-align:left;
+    padding:8px;border-bottom:1px solid #2b2e33;letter-spacing:.08em;font-size:11px;text-transform:uppercase}
+  tbody td{padding:6px 8px;border-bottom:1px solid #191b1f}
+  tbody tr:hover{background:#15181c}
+  tr.playing{background:#13261b !important;box-shadow:inset 3px 0 0 var(--lcd)}
+  td.slot{color:var(--accent);font-weight:700;cursor:pointer;width:46px;text-align:center}
+  td.trk{width:40px;text-align:center;color:#8f959c}
+  td.det{color:#e7eaed}
+  td.stat{width:120px;color:#8f959c;font-size:11px}
+  .title-in{width:100%;background:#0c0e11;color:#39ff9e;border:1px solid #2b2e33;border-radius:4px;
+    padding:5px 7px;font-family:"Lucida Console",monospace;letter-spacing:.06em}
+  .title-in:focus{outline:1px solid var(--lcd-dim)}
+  /* console */
+  .foot{background:#0b0d10;padding:10px 14px;border-top:1px solid #23262b}
+  .bar{height:10px;background:#1b1e22;border-radius:6px;overflow:hidden;border:1px solid #2b2e33}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fae76,#39ff9e);transition:width .3s}
+  pre.console{margin:8px 0 0;max-height:120px;overflow:auto;color:#5fe39a;background:#07090b;
+    border:1px solid #1b1e22;border-radius:6px;padding:8px;font:11px/1.5 "Lucida Console",monospace}
+  .hint{color:#8f959c;font-size:11px;margin-left:auto}
+
+  /* setup / network panel - shown only when the box needs a hand */
+  .setup{background:linear-gradient(180deg,#3a2d12,#241b0b);color:#f2e3c2;
+    border-bottom:2px solid var(--edge);padding:14px 18px;font-size:13px;display:none}
+  .setup.on{display:block}
+  .setup h3{margin:0 0 6px;font-size:12px;letter-spacing:.26em;text-transform:uppercase;
+    color:var(--accent)}
+  .setup p{margin:4px 0 10px;line-height:1.5;color:#e6dcc6}
+  .setup code{background:#120d05;padding:1px 6px;border-radius:4px;color:#ffd27a}
+  .wifi{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .wifi select,.wifi input{background:#0c0e11;color:#cfd3d8;border:1px solid #3a3d42;
+    border-radius:5px;padding:7px 9px;font-size:12px}
+  .wifi select{min-width:220px}
+  .note{font-size:11px;color:#b9ad92;margin-top:8px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="unit">
+  <div class="face">
+    <header>
+      <div>
+        <div class="brand"><b>KEN</b>WOOD</div>
+        <div class="sub">Multiple Compact Disc Player &middot; PC-Link</div>
+      </div>
+      <div class="model">
+        <span id="status"><span class="dot" id="dot"></span><span id="statustxt">Searching…</span></span>
+        <select id="modelSel">
+          {% for m in models %}<option value="{{m}}" {% if m==model %}selected{% endif %}>{{m}}</option>{% endfor %}
+        </select>
+        <button class="btn" id="connBtn">Connect</button>
+      </div>
+    </header>
+
+<div class="setup" id="setup">
+      <h3 id="setupTitle">Network setup</h3>
+      <p id="setupMsg"></p>
+      <div class="wifi">
+        <select id="wifiList"><option value="">Scanning…</option></select>
+        <input id="wifiSsid" placeholder="or type a network name" size="22">
+        <input id="wifiPass" type="password" placeholder="WiFi password" size="18">
+        <button class="btn go" id="wifiJoin">Join network</button>
+        <button class="btn" id="wifiRescan">Rescan</button>
+      </div>
+      <div class="note" id="wifiNote"></div>
+    </div>
+
+    <div class="lcd-wrap">
+      <div class="lcd">
+        <div class="row1">
+          <div><span class="disc" id="lcdSlot">--</span> <span class="track" id="lcdTrack"></span></div>
+          <div class="mode" id="lcdMode">STANDBY</div>
+        </div>
+        <div class="marquee"><span id="lcdTitle">KENWOOD 200-DISC CHANGER &nbsp;&bull;&nbsp; READY</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <button class="btn" data-t="prev">&#9668;&#9668; PREV</button>
+      <button class="btn" data-t="play">&#9654;&#10073;&#10073; PLAY</button>
+      <button class="btn" data-t="stop">&#9632; STOP</button>
+      <button class="btn" data-t="next">NEXT &#9658;&#9658;</button>
+      <span class="hint">tap a slot number to load that disc</span>
+    </div>
+
+    <div class="panel" style="border-top:1px solid var(--edge)">
+      <span class="pill">Slots</span>
+      <input class="n" id="from" type="number" min="1" max="200" value="1">
+      <span style="color:#20242a">to</span>
+      <input class="n" id="to" type="number" min="1" max="200" value="200">
+      <button class="btn" id="scanBtn">Scan discs</button>
+      <button class="btn go" id="idBtn">Identify &#9835;</button>
+      <select id="titleMode" class="model"><option value="artist-album">Artist - Album</option>
+        <option value="album">Album only</option><option value="artist">Artist only</option></select>
+      <label class="c"><input type="checkbox" id="wtracks" checked> track names</label>
+      <button class="btn warn" id="writeBtn">Write to changer</button>
+      <button class="btn" id="cancelBtn" disabled>Cancel</button>
+    </div>
+  </div>
+
+  <div class="dir">
+    <table>
+      <thead><tr><th>Slot</th><th>Trk</th><th>Detected (MusicBrainz)</th><th>Title to write</th><th>Status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="foot">
+    <div class="bar"><i id="prog"></i></div>
+    <pre class="console" id="console">ready.</pre>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let slots = [], jobRunning = false;
+
+async function api(path, opts){ const r = await fetch(path, opts); return r.json(); }
+function post(path, body){ return api(path, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}); }
+
+function renderRows(){
+  const tb = $('#rows'); tb.innerHTML='';
+  const cur = liveSlot;
+  for(const d of slots){
+    if(!d.present && !d.title && !(d.status && d.status!=='')) {
+      // keep the list tidy: only show slots that are present or have data
+    }
+    const tr = document.createElement('tr');
+    if(d.slot===cur) tr.className='playing';
+    tr.innerHTML =
+      `<td class="slot" title="load this disc">${d.slot}</td>`+
+      `<td class="trk">${d.tracks && d.tracks>0 && d.tracks!==99 ? d.tracks : (d.present? '?':'')}</td>`+
+      `<td class="det">${esc(d.album? (d.artist?d.artist+' - ':'')+d.album : '')}</td>`+
+      `<td></td>`+
+      `<td class="stat">${esc(d.status||'')}</td>`;
+    const tdTitle = tr.children[3];
+    const inp = document.createElement('input');
+    inp.className='title-in'; inp.maxLength=25; inp.value=d.title||'';
+    inp.addEventListener('change',()=>post('/api/slot/'+d.slot,{title:inp.value}));
+    tdTitle.appendChild(inp);
+    tr.querySelector('.slot').addEventListener('click',async ()=>{ const r=await post('/api/goto/'+d.slot); if(r&&r.ok===false) flash(r.message||'command failed'); });
+    tb.appendChild(tr);
+  }
+}
+function esc(s){ return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+let liveSlot=null;
+async function loadSlots(){ slots = await api('/api/slots'); renderRows(); }
+
+async function poll(){
+  try{
+    const s = await api('/api/state');
+    $('#dot').className = 'dot'+(s.connected?' on':'');
+    const F = s.finder||{};
+    $('#statustxt').textContent = s.connected ? ('Connected · '+s.model)
+                                : (F.message || 'Not connected');
+    $('#statustxt').title = F.ports_seen && F.ports_seen.length
+                            ? ('serial ports seen: '+F.ports_seen.join(', ')) : '';
+    showSetup(s.wifi||{}, F);
+    $('#connBtn').textContent = s.connected ? 'Disconnect' : 'Connect';
+    // LCD
+    const L=s.live||{};
+    $('#lcdSlot').textContent = L.slot? String(L.slot).padStart(3,'0') : '--';
+    $('#lcdTrack').textContent = L.track? ('TRK '+String(L.track).padStart(2,'0')) : '';
+    $('#lcdMode').textContent = (L.state||'standby').toUpperCase();
+    if(L.slot!==liveSlot){ liveSlot=L.slot; renderRows();
+      const d=slots.find(x=>x.slot===liveSlot);
+      const t=d&&(d.title||d.album)?((d.artist?d.artist+' — ':'')+(d.album||d.title)):('DISC '+(liveSlot||'--'));
+      $('#lcdTitle').textContent = (t+'').toUpperCase();
+    }
+    // job
+    const j=s.job||{}; jobRunning=j.running;
+    $('#prog').style.width = j.total? Math.round(100*j.done/j.total)+'%' : '0';
+    $('#cancelBtn').disabled = !jobRunning;
+    for(const b of ['#scanBtn','#idBtn','#writeBtn']) $(b).disabled = jobRunning;
+    if(jobRunning){ const log=await api('/api/log'); $('#console').textContent=log.slice(-40).join('\n'); $('#console').scrollTop=1e9; }
+  }catch(e){}
+}
+
+// wire controls
+$('#connBtn').onclick = async ()=>{
+  const s = await api('/api/state');
+  if(s.connected){ await post('/api/disconnect'); }
+  else{ const r=await post('/api/connect',{model:$('#modelSel').value}); if(!r.ok) flash(r.message); }
+  poll();
+};
+$('#modelSel').onchange = ()=>post('/api/connect',{model:$('#modelSel').value});
+document.querySelectorAll('[data-t]').forEach(b=> b.onclick=async ()=>{ const r=await post('/api/transport/'+b.dataset.t); if(r&&r.ok===false) flash(r.message||'command failed'); });
+$('#scanBtn').onclick = async ()=>{ await startJob(post('/api/scan',{from:+$('#from').value,to:+$('#to').value})); };
+$('#idBtn').onclick   = async ()=>{ await startJob(post('/api/identify',{from:+$('#from').value,to:+$('#to').value,mode:$('#titleMode').value})); };
+$('#writeBtn').onclick= async ()=>{
+  const r=await api('/api/slots'); const n=r.filter(d=>d.title).length;
+  if(!n){ flash('No titles to write yet — Identify first.'); return; }
+  if(!confirm('Write names to '+n+' disc(s) on the changer? This overwrites existing names on those slots.')) return;
+  await startJob(post('/api/write',{tracks:$('#wtracks').checked}));
+};
+$('#cancelBtn').onclick = ()=>post('/api/cancel');
+async function startJob(p){ const r=await p; if(!r.ok) flash(r.message); poll(); setTimeout(watchJob,500); }
+async function watchJob(){ await poll(); if(jobRunning){ setTimeout(watchJob,800); } else { loadSlots(); } }
+function flash(m){ $('#console').textContent = m+'\n'+$('#console').textContent; }
+
+
+// ---- network setup panel -------------------------------------------------
+// Only appears when the box can't get online by itself, so a box that is
+// already on WiFi never shows a setup form nobody needs.
+let wifiLoaded=false, wifiBusy=false;
+function showSetup(W,F){
+  const needs = W.mode==='hotspot' || W.mode==='joining' ||
+                (W.mode!=='online' && W.mode!=='no-wifi-hardware' && W.mode!=='starting');
+  const el=$('#setup');
+  el.className = 'setup'+(needs?' on':'');
+  if(!needs) return;
+  $('#setupTitle').textContent = W.mode==='joining' ? 'Joining your network…'
+                                                    : 'Choose your WiFi network';
+  $('#setupMsg').innerHTML = (W.message||'') +
+    (W.mode==='hotspot'
+      ? ' <br>Setup network: <code>'+esc(W.hotspot_ssid||'')+'</code> · password <code>'+
+        esc(W.hotspot_pass||'')+'</code>'
+      : '');
+  $('#wifiNote').textContent = (W.last_error? (W.last_error+' — ') : '') +
+    'This Pi\u2019s radio is 2.4 GHz only, so a 5 GHz-only network will not be listed — '+
+    'type its name instead, or use your router\u2019s 2.4 GHz band.';
+  if(!wifiLoaded){ wifiLoaded=true; loadWifi(); }
+}
+async function loadWifi(){
+  if(wifiBusy) return; wifiBusy=true;
+  try{
+    const r=await post('/api/wifi/scan');
+    const sel=$('#wifiList'); sel.innerHTML='';
+    const nets=r.networks||[];
+    if(!nets.length){ sel.innerHTML='<option value="">no networks found — type one below</option>'; }
+    for(const n of nets){
+      const o=document.createElement('option');
+      o.value=n.ssid;
+      o.textContent=n.ssid+'  ('+n.signal+'%'+(n.secure?'':', open')+')';
+      sel.appendChild(o);
+    }
+    if(!r.live && nets.length){
+      const o=document.createElement('option'); o.disabled=true;
+      o.textContent='— list taken before the setup network started —';
+      sel.appendChild(o);
+    }
+  }catch(e){}
+  wifiBusy=false;
+}
+$('#wifiRescan').onclick = loadWifi;
+$('#wifiJoin').onclick = async ()=>{
+  const ssid = ($('#wifiSsid').value.trim() || $('#wifiList').value || '').trim();
+  if(!ssid){ flash('Pick a network, or type its name.'); return; }
+  const r = await post('/api/wifi/join',{ssid:ssid, password:$('#wifiPass').value});
+  $('#setupMsg').textContent = r.message||'';
+  $('#wifiPass').value='';
+};
+
+loadSlots(); poll(); setInterval(poll,1200);
+</script>
+</body>
+</html>

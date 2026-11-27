@@ -1,0 +1,18 @@
+[Unit]
+Description=Kenwood CD Namer web UI
+# Deliberately NOT network-online.target: on a box that has never seen a WiFi
+# network, "online" never arrives, and the app is what serves the setup page.
+After=network.target NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/kenwood
+ExecStart=/usr/bin/python3 /opt/kenwood/app.py
+Environment=PORT=80
+Environment=KENWOOD_DB=/opt/kenwood/catalog.db
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
