@@ -5,7 +5,8 @@ import time
 import urllib.parse
 import urllib.request
 
-USER_AGENT = "KenwoodCDNamer/1.0 ( https://github.com/ )"
+USER_AGENT = ("KenwoodCDChangerManager/1.0 "
+              "( https://github.com/prinler/kenwood-cd-changer-manager )")
 _last = [0.0]
 
 
