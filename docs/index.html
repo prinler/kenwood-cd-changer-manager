@@ -277,12 +277,9 @@ Two stop bits is unusual and catches people writing their own code.</p>
 
 <h2 id="software">Software that works today</h2>
 
-<p>Two independent open-source projects have brought this back. They are different
-shapes and you should pick on that basis, not on which one you found first.</p>
-
-<h3>Kenwood CD Namer — this project</h3>
-
-<p>Three things in one repository:</p>
+<p>The changer never needed replacing — only the software around it did. Kenwood CD
+Namer is that software, rebuilt, in three shapes. Pick by how you want to live with
+it:</p>
 
 <ul>
   <li><strong>A Raspberry Pi appliance.</strong> A Pi, a USB-serial adapter and a
@@ -298,29 +295,6 @@ shapes and you should pick on that basis, not on which one you found first.</p>
 </ul>
 
 <p><a class="cta" href="https://github.com/prinler/kenwood-cd-namer">Kenwood CD Namer on GitHub</a></p>
-
-<h3>MegaSpin — a desktop app</h3>
-
-<p>If you want a proper desktop application rather than an appliance,
-<a href="https://github.com/pasce/megaspin">MegaSpin</a> is excellent and you should
-use it. It runs on Windows and Linux, and it goes further than this project does on
-the library side: a browsable cover grid with art from the Cover Art Archive, sorting
-and grouping, playlists, user files, genres, a protocol console and a simulator. It
-was reverse-engineered independently, and it is MIT licensed.</p>
-
-<table>
-  <tr><th></th><th>Kenwood CD Namer</th><th>MegaSpin</th></tr>
-  <tr><td>Shape</td><td>Headless box + web page, or a small Windows exe</td><td>Desktop application</td></tr>
-  <tr><td>Runs on</td><td>Raspberry Pi, Windows</td><td>Windows, Linux</td></tr>
-  <tr><td>Cover art library</td><td>No</td><td>Yes</td></tr>
-  <tr><td>Playlists and user files</td><td>No</td><td>Yes</td></tr>
-  <tr><td>Needs a computer left running</td><td>No</td><td>Yes, while in use</td></tr>
-  <tr><td>Protocol documentation</td><td>Yes, published</td><td>Not published</td></tr>
-  <tr><td>Licence</td><td>GPLv2</td><td>MIT</td></tr>
-</table>
-
-<p>They are not really competing. One is a tool you open; the other is a thing you
-install once and forget. Both write to the same changer memory in the same way.</p>
 
 <h2 id="identify">How discs get identified now that CDDB is gone</h2>
 
