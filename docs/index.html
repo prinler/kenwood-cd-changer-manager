@@ -161,18 +161,38 @@ almost certainly the cable.</p>
 <p>This page is about Kenwood's 200-disc Mega-Changers — the ones with a 9-pin
 <strong>RS-232C</strong> jack on the back, labelled PC-Link.</p>
 
+<p>Kenwood shipped one instruction manual covering four units, and those four are
+the core of the list. The CD-4700M was sold in the USA, the CD-4260M and CD-425M in
+the USA and Canada, and the DPF-J6030 everywhere else — they are the same machine
+with different badges, and all four report themselves as <code>CD-425M</code> over the
+serial link.</p>
+
 <table>
-  <tr><th>Model</th><th>PC-Link</th><th>Status</th></tr>
-  <tr><td>CD-425M</td><td class="yes">Yes</td><td>Tested on real hardware</td></tr>
-  <tr><td>DPF-J6030</td><td class="yes">Yes</td><td>Same unit as the CD-425M; tested by others</td></tr>
-  <tr><td>CD-4700M</td><td class="yes">Yes</td><td>Same protocol, untested — reports welcome</td></tr>
-  <tr><td>CD-4260M</td><td class="yes">Yes</td><td>Same protocol, untested — reports welcome</td></tr>
-  <tr><td>Sony CDP-CX series</td><td class="no">No</td><td>Different system entirely — <a href="#brands">see below</a></td></tr>
+  <tr><th>Model</th><th>Region</th><th>Status</th></tr>
+  <tr><td><strong>CD-425M</strong></td><td>USA / Canada</td><td class="yes">Confirmed on real hardware</td></tr>
+  <tr><td><strong>DPF-J6030</strong></td><td>Rest of world</td><td class="yes">Confirmed — same unit as the CD-425M</td></tr>
+  <tr><td><strong>CD-4700M</strong></td><td>USA</td><td>Same manual, same PC-Link. Untested — reports welcome</td></tr>
+  <tr><td><strong>CD-4260M</strong></td><td>USA / Canada</td><td>Same manual, same PC-Link. Untested — reports welcome</td></tr>
+</table>
+
+<h3>Possibly also — unverified</h3>
+
+<p>Two more leads, listed honestly as leads. If you own one of these, a report either
+way would settle it and would be genuinely useful to the next person who searches.</p>
+
+<table>
+  <tr><th>Model</th><th>Why it might work</th></tr>
+  <tr><td>DV-5900M, DV-5050M</td><td>Kenwood's DVD mega-changers. The JuKen project stated these should also be supported, though Kenwood shipped them a separate program (NetNamer DV). Never confirmed by anyone since.</td></tr>
+  <tr><td>CD-424M</td><td>Not in the PC-Link manual, but there is at least one owner report of running NetNamer against one. Treat as a maybe.</td></tr>
+</table>
+
+<table>
+  <tr><th>Definitely not</th><th></th></tr>
+  <tr><td>Sony CDP-CX series</td><td class="no">Different system entirely — <a href="#brands">see below</a></td></tr>
 </table>
 
 <p>If there is no 9-pin serial socket on the back panel, your changer does not have
-this feature and nothing on this page will help. Kenwood's DVD mega-changers used a
-separate program and are not covered here.</p>
+this feature and nothing on this page will help.</p>
 
 <h2 id="feature">The feature everyone forgot about</h2>
 
@@ -251,6 +271,11 @@ changer, a dead adapter or broken software.</p>
 
 <p>People spend days on this. They swap adapters, reinstall drivers, try other
 software, and conclude the changer's serial port is faulty. It almost never is.</p>
+
+<p>You do not have to take our word for it. Kenwood's own manual for these changers
+says the PC-Link function is <strong>not available if a straight-type cable is
+used</strong>, and instructs you to use a "Reverse type" cable — which is the same
+thing as a null-modem cable, in the terminology of the day.</p>
 
 <p>There is a second trap underneath the first. On most setups the USB adapter's plug
 and the changer's jack are <strong>both male</strong>, so the cable you need is

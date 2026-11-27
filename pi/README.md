@@ -106,6 +106,19 @@ report one.
 **Nothing at kenwood.local.** Some networks block mDNS. Find the Pi's address in your
 router's client list and use that instead.
 
+## Trademarks and affiliation
+
+This is an independent, unofficial project. It is **not affiliated with, endorsed by,
+sponsored by, or supported by JVCKenwood Corporation** in any way.
+
+"Kenwood", "NetNamer" and "PC-Link" are names used here only to identify the hardware
+this software talks to, as are any other brand or model names mentioned. All
+trademarks belong to their respective owners. No Kenwood code, firmware, binaries or
+assets are included in this repository.
+
+The software is provided as-is, with no warranty. It writes to your changer's memory,
+which overwrites whatever titles were stored there.
+
 ## Credit and licence
 
 The protocol was decoded by the **JuKen** project (GPLv2) in 2000–2002 from captures

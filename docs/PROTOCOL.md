@@ -17,7 +17,7 @@ byte layout below was checked against them (`tests/test_protocol.py`).
 | Speed | 9600 baud |
 | Format | 8 data bits, no parity, **2 stop bits** |
 | Changer jack | D-sub 9-pin. The CD-4260M manual page says female, but the CD-425M this was built against has a **male** jack, so check yours. |
-| Cable | **Null-modem** ("Reverse type" in Kenwood's manual). A straight cable does not work. With a male USB-serial adapter and a male changer jack, use a **female-to-female** null-modem cable. |
+| Cable | **Null-modem**. Kenwood's manual calls it a "Reverse type" cable and states that PC-Link is *not available* if a straight-type cable is used. With a male USB-serial adapter and a male changer jack, use a **female-to-female** null-modem cable. |
 | Full crossover wiring | 2↔3, 3↔2, 4↔6, 6↔4, 7↔8, 8↔7, 5–5 |
 | Handshake lines | NetNamer raised DTR and RTS; no hardware flow control |
 
@@ -237,6 +237,14 @@ unaided.
 - What the unknown DiscInfo byte and the LongTextData extra byte mean.
 - The exact payloads for set-genre (`10`), set-userfiles (`40`) and write-program (`20`) on the CD models.
 - Whether the CD-4700M and CD-4260M answer with ids other than `I'm CD-4700M` / `I'm CD-4260M`.
+  Kenwood shipped one manual for the DPF-J6030, CD-4700M, CD-4260M and CD-425M, so they are
+  the same machine with different badges for different markets, and a CD-425M id is expected
+  from all four. Confirmed so far on the CD-425M and DPF-J6030 only.
+- Whether the DVD mega-changers **DV-5900M** and **DV-5050M** speak this protocol. JuKen's own
+  project description said they should be supported, but Kenwood shipped them a separate
+  program (NetNamer DV) and nobody appears to have confirmed it since.
+- Whether the **CD-424M** has PC-Link. It is not in the four-model manual, but there is at
+  least one owner report of running NetNamer against one.
 - Whether the changer needs DTR/RTS (its DSR/CTS) asserted before it will talk.
 
 If you have one of these changers, run `kenwood-pclink -vv ...` and open an issue with the log.

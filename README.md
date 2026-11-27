@@ -95,6 +95,19 @@ The protocol was decoded in 2000–2002 by the **JuKen** project
 from Portmon captures of NetNamer talking to a real CD-425M. Everything here rests
 on that work. This project is GPLv2 for the same reason.
 
+## Trademarks and affiliation
+
+This is an independent, unofficial project. It is **not affiliated with, endorsed by,
+sponsored by, or supported by JVCKenwood Corporation** in any way.
+
+"Kenwood", "NetNamer" and "PC-Link" are names used here only to identify the hardware
+this software talks to, as are any other brand or model names mentioned. All
+trademarks belong to their respective owners. No Kenwood code, firmware, binaries or
+assets are included in this repository.
+
+The software is provided as-is, with no warranty. It writes to your changer's memory,
+which overwrites whatever titles were stored there.
+
 ## Licence
 
 GPLv2 — see [LICENSE](LICENSE).
