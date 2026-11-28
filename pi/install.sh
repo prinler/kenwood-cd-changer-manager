@@ -15,7 +15,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
 
 echo "Deploying app to /opt/kenwood ..."
 install -d /opt/kenwood/templates
-for f in app.py kenwood.py musicbrainz.py netsetup.py; do
+for f in app.py kenwood.py musicbrainz.py netsetup.py art.py; do
   if [ -f "$HERE/$f" ]; then
     install -m 644 "$HERE/$f" /opt/kenwood/
   else

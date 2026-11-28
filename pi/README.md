@@ -51,6 +51,16 @@ shelf.
 - **Write to changer** — writes the names into the changer's memory. This overwrites
   whatever names those slots had.
 
+- **Get artwork** — fetches a cover for every identified disc from the Cover Art
+  Archive and keeps it on the SD card. About 60 KB a disc, so a full 200-disc
+  changer costs around 12 MB. After the first pass the shelf loads with no network
+  at all. Releases with no artwork are remembered and not asked for again, and
+  those discs get a drawn sleeve with the slot number on it instead.
+
+The page has two views. **Shelf** is a wall of cover art — tap one to load that
+disc. **List** is the detailed view for naming work, where tapping a disc's track
+count opens its track list and tapping a track plays it.
+
 You can edit any title before writing. The changer stores **25 characters** per
 title, so longer names are cut.
 

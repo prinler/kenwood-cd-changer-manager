@@ -15,11 +15,12 @@ import sqlite3
 import threading
 import time
 
-from flask import Flask, g, jsonify, render_template, request, Response
+from flask import Flask, g, jsonify, render_template, request, Response, send_file
 
 import kenwood
 import musicbrainz
 import netsetup
+import art
 
 DB_PATH = os.environ.get("KENWOOD_DB", "/opt/kenwood/catalog.db")
 MODELS = ["CD-425M", "CD-4700M", "CD-4260M", "DPF-J6030"]
@@ -504,6 +505,62 @@ def api_play_track(slot, track):
     return jsonify({"ok": bool(ok), "message": "" if ok else
                     "The changer acknowledged nothing. Check it is switched on "
                     "rather than in standby - its serial side answers either way."})
+
+
+# ---- cover art -----------------------------------------------------------
+
+
+@app.route("/api/art/<int:slot>")
+def api_art(slot):
+    """The sleeve for one slot: the cached JPEG when we have it, a drawn one when
+    we do not. Always answers with an image, so the shelf never shows a hole."""
+    r = db().execute("SELECT slot,artist,album,title,mbid FROM discs WHERE slot=?",
+                     (slot,)).fetchone()
+    d = dict(r) if r else {}
+    p = art.cached_path(d.get("mbid")) if d.get("mbid") else None
+    if p:
+        return send_file(p, mimetype="image/jpeg", max_age=86400)
+    svg = art.placeholder(slot, d.get("artist") or "",
+                          d.get("album") or d.get("title") or "")
+    return Response(svg, mimetype="image/svg+xml",
+                    headers={"Cache-Control": "no-cache"})
+
+
+@app.route("/api/art/stats")
+def api_art_stats():
+    st = art.stats()
+    st["identified"] = db().execute(
+        "SELECT COUNT(*) n FROM discs WHERE mbid IS NOT NULL AND mbid<>''"
+    ).fetchone()["n"]
+    return jsonify(st)
+
+
+def artwork_work():
+    """Cache a cover for every identified disc. Safe to re-run: anything already
+    on the card is skipped instantly, and discs with no art are remembered."""
+    rows = _conn().execute(
+        "SELECT slot,mbid,album FROM discs "
+        "WHERE mbid IS NOT NULL AND mbid<>'' ORDER BY slot").fetchall()
+    job["total"] = len(rows)
+    if not rows:
+        log("No identified discs yet - run Identify first, then artwork.")
+        return
+    for i, r in enumerate(rows, 1):
+        if job["cancel"]:
+            log("Artwork stopped at %d of %d." % (i, len(rows)))
+            break
+        job["done"] = i
+        p, note = art.fetch(r["mbid"])
+        if p and note.startswith("fetched"):
+            log("Slot %d: %s (%s)" % (r["slot"], r["album"] or "cover", note))
+    st = art.stats()
+    log("Artwork done. %d covers on the card (%.1f MB); %d releases have none."
+        % (st["cached"], st["bytes"] / 1048576.0, st["no_art"]))
+
+
+@app.route("/api/artwork", methods=["POST"])
+def api_artwork():
+    return jsonify(run_job("Artwork", artwork_work))
 
 
 # ---- installable web app -------------------------------------------------
